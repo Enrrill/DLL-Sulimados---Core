@@ -108,34 +108,34 @@ backend/apps/inventory/
 **Rama:** `feature/api-inventory-stock-enrrill`
 **Archivos:** `permissions.py`, `urls.py`, `services/{__init__,movimientos,stock}.py`, `serializers/{stock,catalogo}.py`, `views_stock.py`, `tests/{test_modelos,test_stock,test_catalogo}.py`
 
-#### 🧱 Hito 0 — Preparación de la base (bloqueante, medio día)
-- [ ] Crear los paquetes `services/`, `serializers/` y `tests/` con stubs: firmas + docstrings de las funciones de todos los dominios (`crear_lote`, `consumir_lote`, `despachar`, `recibir`, `actualizar_costo_promedio`, etc.).
-- [ ] Migrar el `tests.py` actual (145 líneas de modelos) a `tests/test_modelos.py` y eliminar `tests.py`.
-- [ ] Implementar `permissions.py`: matriz RBAC `inventory.*` en código (`docs/04` §139): `inventory.stock.ver`, `inventory.stock.consolidado`, `inventory.lote.consumir`, `inventory.transferencia.despachar`, `inventory.transferencia.recibir`, `inventory.nivel_minimo.administrar`, `inventory.valorizacion.ver`, `catalog.solo_lectura`.
-- [ ] Publicar el contrato de endpoints y firmas en el PR para que Gaby, Luis y Pablo arranquen.
+#### 🧱 Hito 0 — Preparación de la base (bloqueante, medio día) — ✅ completado (`a461694`)
+- [x] Crear los paquetes `services/`, `serializers/` y `tests/` con stubs: firmas + docstrings de las funciones de todos los dominios (`crear_lote`, `consumir_lote`, `despachar`, `recibir`, `actualizar_costo_promedio`, etc.).
+- [x] Migrar el `tests.py` actual (145 líneas de modelos) a `tests/test_modelos.py` y eliminar `tests.py`.
+- [x] Implementar `permissions.py`: matriz RBAC `inventory.*` en código (`docs/04` §139): `inventory.stock.ver`, `inventory.stock.consolidado`, `inventory.lote.consumir`, `inventory.transferencia.despachar`, `inventory.transferencia.recibir`, `inventory.nivel_minimo.administrar`, `inventory.valorizacion.ver`, `catalog.solo_lectura`.
+- [x] Publicar el contrato de endpoints y firmas en el PR para que Gaby, Luis y Pablo arranquen.
 
-#### 📝 RF-16 / RF-17 — Consulta de stock y lecturas de catálogo
-- [ ] `services/movimientos.py`:
-  - [ ] `registrar_movimiento(tipo, local, cantidad, usuario, referencia, ...)` → crea `MovimientoStock`.
-  - [ ] `entrada_a_stock(...)` / `salida_de_stock(...)` → actualizan `Stock.cantidad_disponible`/`cantidad_reservada` con validación de scope local; gancho a `valorizacion.actualizar_costo_promedio(...)` en entradas de material.
-- [ ] `services/stock.py`:
-  - [ ] `listar_stock(usuario, local=None, tipo=None, search=None)` — por defecto solo el local del usuario; `es_global` puede filtrar por cualquier local.
-  - [ ] `consolidado_global(usuario)` — vista consolidada, solo `es_global` (RF-16).
-  - [ ] Dos vistas sobre el mismo stock: productos terminados vs materia prima (RF-17, filtro `tipo=material|producto`).
-- [ ] Endpoints:
-  - [ ] `GET /api/v1/inventory/stocks/` — filtros `local`, `tipo`, `search` + paginación.
-  - [ ] `GET /api/v1/inventory/stocks/{id}/`
-  - [ ] `GET /api/v1/inventory/stocks/consolidado/` — solo `es_global`.
-  - [ ] `GET /api/v1/inventory/movimientos/` — historial filtrable por fecha, tipo y local.
-- [ ] Endpoints de **solo lectura de `catalog`** (SAFE_METHODS) para las vistas del RF-17:
-  - [ ] `GET /api/v1/catalog/{productos,variantes,materiales,categorias,subcategorias,unidades-medida,tallas,servicios}/`
-- [ ] **Hito 2:** registrar en `urls.py` (Router DRF) los viewsets de los 4 dominios y correr la suite completa.
+#### 📝 RF-16 / RF-17 — Consulta de stock y lecturas de catálogo — ✅ completado (`213a806`)
+- [x] `services/movimientos.py`:
+  - [x] `registrar_movimiento(tipo, local, cantidad, usuario, referencia, ...)` → crea `MovimientoStock`.
+  - [x] `entrada_a_stock(...)` / `salida_de_stock(...)` → actualizan `Stock.cantidad_disponible`/`cantidad_reservada` con validación de scope local. *El gancho a `valorizacion.actualizar_costo_promedio(...)` se conecta en el Hito 2.*
+- [x] `services/stock.py`:
+  - [x] `listar_stock(usuario, local=None, tipo=None, search=None)` — por defecto solo el local del usuario; `es_global` puede filtrar por cualquier local.
+  - [x] `consolidado_global(usuario)` — vista consolidada, solo `es_global` (RF-16).
+  - [x] Dos vistas sobre el mismo stock: productos terminados vs materia prima (RF-17, filtro `tipo=material|producto`).
+- [x] Endpoints:
+  - [x] `GET /api/v1/inventory/stocks/` — filtros `local`, `tipo`, `search` + paginación.
+  - [x] `GET /api/v1/inventory/stocks/{id}/`
+  - [x] `GET /api/v1/inventory/stocks/consolidado/` — solo `es_global`.
+  - [x] `GET /api/v1/inventory/movimientos/` — historial filtrable por fecha, tipo y local.
+- [x] Endpoints de **solo lectura de `catalog`** (SAFE_METHODS) para las vistas del RF-17:
+  - [x] `GET /api/v1/catalog/{productos,variantes,materiales,categorias,subcategorias,unidades-medida,tallas,servicios}/`
+- [ ] **Hito 2:** registrar en `urls.py` (Router DRF) los viewsets de Gaby, Luis y Pablo, conectar el gancho `entrada_a_stock` → `valorizacion.actualizar_costo_promedio(...)` y correr la suite completa.
 
-#### 🌱 Tests (`tests/test_stock.py`, `tests/test_catalogo.py`)
-- [ ] Scope por usuario: operario de L01 no ve stock de L02; `es_global` ve consolidado.
-- [ ] Filtros `tipo=material` / `tipo=producto` (las dos vistas del RF-17).
-- [ ] Entradas y salidas actualizan `Stock` y generan `MovimientoStock`.
-- [ ] Catálogo: `GET` responde y `POST/PUT/DELETE` devuelve 405/403.
+#### 🌱 Tests (`tests/test_stock.py`, `tests/test_catalogo.py`) — ✅ 30 tests
+- [x] Scope por usuario: operario de L01 no ve stock de L02; `es_global` ve consolidado.
+- [x] Filtros `tipo=material` / `tipo=producto` (las dos vistas del RF-17).
+- [x] Entradas y salidas actualizan `Stock` y generan `MovimientoStock`.
+- [x] Catálogo: `GET` responde y `POST/PUT/DELETE` devuelve 405/403.
 
 ---
 
@@ -234,7 +234,7 @@ backend/apps/inventory/
 | Módulo | Funciones exportadas | Estado |
 | :--- | :--- | :--- |
 | `movimientos.py` (Enrrill) | `registrar_movimiento(tipo, local, cantidad, referencia="", usuario=None)`, `entrada_a_stock(local, cantidad, *, material=None, variante=None, referencia="", usuario=None)`, `salida_de_stock(...)` (mismos kwarg) | ✅ **implementado** — usarlo para todo saldo |
-| `stock.py` (Enrrill) | `listar_stock(usuario, *, local=None, tipo=None, search=None)`, `obtener_stock(usuario, stock_id)`, `consolidado_global(usuario)` | stub (Hito 1) |
+| `stock.py` (Enrrill) | `listar_stock(usuario, *, local=None, tipo=None, search=None)`, `obtener_stock(usuario, stock_id)`, `consolidado_global(usuario)` | ✅ **implementado** (`213a806`) |
 | `lote.py` (Gaby) | `listar_lotes(usuario, *, local=None, material=None, estado=None)`, `crear_lote(*, material, local, numero_lote, cantidad, costo_unitario, moneda="USD", fecha_vencimiento=None, origen="DIRECTA", usuario=None)`, `entrada_lote(lote, *, cantidad, referencia="", origen="DIRECTA", usuario=None)`, `consumir_lote(lote, *, cantidad, usuario=None, referencia="")`, `marcar_desperdicio(lote, *, motivo, usuario=None)`, `cambiar_estado_lote(lote, *, estado, usuario=None)` | stub (Hito 1) |
 | `transferencia.py` (Luis) | `listar_guias(usuario, *, estado=None, local=None, fecha_desde=None, fecha_hasta=None)`, `crear_guia(*, local_origen, local_destino, lineas, usuario=None)`, `despachar(guia, *, usuario=None)`, `recibir(guia, *, cantidades=None, usuario=None)`, `rechazar(guia, *, motivo, usuario=None)` | stub (Hito 1) |
 | `valorizacion.py` (Pablo) | `actualizar_costo_promedio(*, material, local, cantidad_entrante, costo_unitario, moneda="USD")`, `valorizacion_actual(*, material=None, local=None)`, `listar_niveles_minimos(usuario, *, local=None)`, `verificar_niveles_minimos(*, local=None)` | stub (Hito 1) |
@@ -261,7 +261,7 @@ DB_ENGINE=django.db.backends.postgresql DB_NAME=dll_sublimados DB_USER=enrrill \
 DB_HOST=localhost DB_PORT=5432 pytest backend -q
 ```
 
-Estado en el Hito 0: `65 passed`, `flake8` limpio.
+Estado actual: **95 passed**, `flake8` limpio (Hito 0 + Hito 1 de Enrrill).
 
 ---
 
