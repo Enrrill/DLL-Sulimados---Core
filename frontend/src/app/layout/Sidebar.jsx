@@ -9,21 +9,25 @@ import { cerrarSesion } from "../../services/auth";
 /**
  * Módulos del menú, en el orden de docs/08. Los que todavía no tienen
  * `ruta` muestran el aviso "en desarrollo".
- * `soloGlobal`: solo los ven los usuarios con acceso a todos los locales.
+ * `roles`: quiénes lo ven (Usuario.rol), según "Usuarios del sistema" de
+ * docs/02. Sin `roles` lo ve todo el mundo. El admin ve todo. Esto solo
+ * ordena el menú: los permisos reales los valida el backend.
  */
 const MODULOS = [
   { id: "dashboard", texto: "Dashboard", icono: "inicio", ruta: "/" },
-  { id: "ventas", texto: "Ventas", icono: "ventas" },
-  { id: "produccion", texto: "Producción", icono: "produccion" },
-  { id: "inventario", texto: "Inventario", icono: "inventario" },
-  { id: "compras", texto: "Compras", icono: "compras" },
-  { id: "catalogo", texto: "Catálogo", icono: "catalogo" },
-  { id: "precios", texto: "Precios", icono: "precios" },
-  { id: "documentos", texto: "Documentos", icono: "documentos" },
-  { id: "reportes", texto: "Reportes", icono: "reportes" },
-  { id: "rrhh", texto: "Trabajadores", icono: "rrhh", soloGlobal: true },
-  { id: "auditoria", texto: "Auditoría", icono: "auditoria", soloGlobal: true },
+  { id: "ventas", texto: "Ventas", icono: "ventas", roles: ["gerente", "vendedor"] },
+  { id: "produccion", texto: "Producción", icono: "produccion", roles: ["gerente", "operario"] },
+  { id: "inventario", texto: "Inventario", icono: "inventario", roles: ["gerente", "operario"] },
+  { id: "compras", texto: "Compras", icono: "compras", roles: ["gerente"] },
+  { id: "catalogo", texto: "Catálogo", icono: "catalogo", roles: [] },
+  { id: "precios", texto: "Precios", icono: "precios", roles: ["gerente", "vendedor"] },
+  { id: "documentos", texto: "Documentos", icono: "documentos", roles: ["gerente", "vendedor"] },
+  { id: "reportes", texto: "Reportes", icono: "reportes", roles: ["gerente"] },
+  { id: "rrhh", texto: "Trabajadores", icono: "rrhh", roles: [] },
+  { id: "auditoria", texto: "Auditoría", icono: "auditoria", roles: [] },
 ];
+
+const puedeVer = (modulo, rol) => !modulo.roles || rol === "admin" || modulo.roles.includes(rol);
 
 const EN_DESARROLLO = "Esta sección está en desarrollo y se agregará próximamente.";
 
@@ -44,7 +48,7 @@ export function Sidebar() {
 
   const nombre = [usuario.nombre, usuario.apellido].filter(Boolean).join(" ") || usuario.nombre_usuario;
   const local = usuario.es_global ? "Todos los locales" : usuario.local_info?.nombre;
-  const modulos = MODULOS.filter((m) => !m.soloGlobal || usuario.es_global);
+  const modulos = MODULOS.filter((m) => puedeVer(m, usuario.rol));
 
   useEffect(() => {
     if (!abierto) return;
