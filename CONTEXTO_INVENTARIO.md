@@ -5,6 +5,32 @@
 
 ---
 
+## 0. ESTADO ACTUAL
+
+- **Paso completado:** Paso 3
+- **Siguiente paso pendiente:** Paso 4 (Servicio API y revisión final)
+- **Alcance del paso:** Formularios de creación/edición, ajuste de stock, validaciones y notificaciones.
+- **Checklist:** 14/18 tareas completadas.
+- **Rama de trabajo:** `feature/modulo-productos`.
+
+### Archivos nuevos del Paso 3
+- `frontend/src/features/inventario/utils/catalogos.js`
+- `frontend/src/features/inventario/components/Modal.jsx`
+- `frontend/src/features/inventario/components/CampoSelect.jsx`
+- `frontend/src/features/inventario/components/CampoOpciones.jsx`
+- `frontend/src/features/inventario/components/ModalProducto.jsx`
+- `frontend/src/features/inventario/components/ModalAjusteStock.jsx`
+- `frontend/src/features/inventario/components/ModalConfirmacion.jsx`
+
+### Archivos modificados del Paso 3
+- `frontend/src/features/inventario/hooks/useInventario.js`
+- `frontend/src/features/inventario/pages/InventarioPage.jsx`
+- `frontend/src/hooks/useAviso.js`
+- `frontend/src/components/Aviso.jsx`
+- `CONTEXTO_INVENTARIO.md`
+
+---
+
 ## 1. Resumen técnico del repositorio
 
 ### Stack tecnológico
@@ -74,7 +100,7 @@
 | `TextField.jsx` | Campo de texto con soporte de icono, error accesible. Compatible con `register()` de RHF. |
 | `PasswordField.jsx` | Variante de TextField para contraseñas con toggle de visibilidad. |
 | `Panel.jsx` | Caja blanca con título (`titulo`, `extra`, `className`). Incluye `EstadoVacio`. |
-| `Aviso.jsx` | Toast flotante abajo-centro. Se activa con `useAviso((s) => s.mostrar)(texto)`. |
+| `Aviso.jsx` | Toast flotante abajo-centro con tonos `info` (oscuro), `exito`, `alerta` y `peligro`. Se activa con `useAviso((s) => s.mostrar)(texto, { tono })`. |
 | `Icono.jsx` | SVG inline estilo Feather. Props: `nombre`, `tamano` (default 20), `className`. |
 | `FormMessage.jsx` | Mensaje de formulario. |
 
@@ -88,7 +114,7 @@
 | Hook | Descripción |
 |---|---|
 | `src/hooks/useAuth.js` | Store Zustand de sesión JWT. `useAuth((s) => s.usuario)` → datos del usuario. |
-| `src/hooks/useAviso.js` | Toast. `useAviso((s) => s.mostrar)(texto, duracion?)`. |
+| `src/hooks/useAviso.js` | Toast. `useAviso((s) => s.mostrar)(texto, { tono, duracion })`; tonos: `info`, `exito`, `alerta`, `peligro`. |
 
 ### Utilidades
 - `src/utils/formato.js`: `dinero(n, moneda)`, `cantidad(n)`, `plural(n, uno, varios)`, `aFecha`, `fechaCorta`, `diasHasta`.
@@ -100,23 +126,30 @@
 ```
 frontend/src/features/inventario/
 ├── api/
+│   ├── mockData.js             ← PASO 2 (datos de prueba; se retira en Paso 4)
 │   └── inventarioApi.js        ← PASO 4: capa de servicios HTTP
 ├── components/
 │   ├── TablaInventario.jsx      ← PASO 2
 │   ├── FiltrosInventario.jsx    ← PASO 2
 │   ├── BadgeStock.jsx           ← PASO 2 (badge visual de cantidad)
 │   ├── ColorDot.jsx             ← PASO 2 (punto circular de color)
+│   ├── Modal.jsx                ← PASO 3 (contenedor reutilizable de diálogos)
+│   ├── CampoSelect.jsx          ← PASO 3 (select reutilizable con error)
+│   ├── CampoOpciones.jsx        ← PASO 3 (opciones segmentadas reutilizables)
 │   ├── ModalProducto.jsx        ← PASO 3 (nuevo + editar)
-│   └── ModalAjusteStock.jsx     ← PASO 3
+│   ├── ModalAjusteStock.jsx     ← PASO 3 (entradas/salidas)
+│   └── ModalConfirmacion.jsx    ← PASO 3 (confirmación antes de eliminar)
 ├── hooks/
-│   └── useInventario.js         ← PASO 2/3 (queries + mutations + estado local)
+│   └── useInventario.js         ← PASO 2/3 (estado local + CRUD simulado + toasts)
+├── utils/
+│   └── catalogos.js             ← PASO 3 (colores, categorías, unidades, motivos)
 └── pages/
-    └── InventarioPage.jsx       ← PASO 2 (vista principal)
+    └── InventarioPage.jsx       ← PASO 2/3 (vista principal + modales)
 ```
 
-Archivos del repositorio que deben **modificarse** (mínimos, con cuidado):
-- `frontend/src/app/router.jsx` → agregar `<Route path="/inventario" element={<InventarioPage />} />`
-- `frontend/src/app/layout/Sidebar.jsx` → agregar `ruta: "/inventario"` al objeto del módulo `inventario` en `MODULOS`.
+Archivos del repositorio ya modificados en el Paso 2 (no volver a tocar):
+- `frontend/src/app/router.jsx` → ruta `/inventario` registrada.
+- `frontend/src/app/layout/Sidebar.jsx` → `ruta: "/inventario"` en `MODULOS`.
 
 ---
 
@@ -213,16 +246,16 @@ Columnas en este orden:
 - [x] 2. Definir la estructura de navegación del módulo Inventario.
 - [x] 3. Diseñar la vista principal del inventario.
 - [x] 4. Crear listado visual de productos e insumos.
-- [ ] 5. Diseñar formulario de registro de productos.
-- [ ] 6. Diseñar formulario de edición de productos.
+- [x] 5. Diseñar formulario de registro de productos.
+- [x] 6. Diseñar formulario de edición de productos.
 - [x] 7. Mostrar información de existencias.
 - [x] 8. Mostrar unidades de medida.
 - [x] 9. Incorporar búsqueda de productos.
 - [x] 10. Incorporar filtros en el listado.
 - [x] 11. Diseñar indicadores visuales de bajo inventario.
-- [ ] 12. Implementar validaciones de formularios.
-- [ ] 13. Mostrar mensajes de éxito y error.
-- [ ] 14. Crear componentes reutilizables.
+- [x] 12. Implementar validaciones de formularios.
+- [x] 13. Mostrar mensajes de éxito y error.
+- [x] 14. Crear componentes reutilizables.
 - [ ] 15. Preparar consumo de endpoints del Backend.
 - [ ] 16. Coordinar estructura de datos con Backend y Base de Datos.
 - [ ] 17. Verificar funcionamiento de las interfaces.
@@ -250,12 +283,43 @@ Archivos modificados (mínimos):
 - `frontend/src/app/router.jsx` → agregada ruta `path="/inventario"` con `<InventarioPage />`.
 - `frontend/src/app/layout/Sidebar.jsx` → agregada propiedad `ruta: "/inventario"` al módulo inventario.
 
-### PASO 3 — Pendiente
-Archivos a crear:
-- `frontend/src/features/inventario/components/ModalProducto.jsx`
-- `frontend/src/features/inventario/components/ModalAjusteStock.jsx`
-- `frontend/src/features/inventario/components/ModalConfirmacion.jsx`
+### PASO 3 — Completado ✅
+Archivos creados:
+- `frontend/src/features/inventario/utils/catalogos.js` — Catálogos de colores (nombre + hex), categorías por tipo, unidades de medida y motivos de ajuste; helpers `hexDeColor()` y `etiquetaTipo()`.
+- `frontend/src/features/inventario/components/Modal.jsx` — Contenedor reutilizable de diálogos: overlay, cierre con Escape/clic fuera, bloqueo de scroll, cabecera y pie de acciones.
+- `frontend/src/features/inventario/components/CampoSelect.jsx` — Select reutilizable con etiqueta, placeholder, `labelAside`, estado de error accesible y compatibilidad con `register()` de RHF.
+- `frontend/src/features/inventario/components/CampoOpciones.jsx` — Grupo de opciones segmentadas reutilizable (tipo de ítem y entrada/salida).
+- `frontend/src/features/inventario/components/ModalProducto.jsx` — Formulario de creación/edición con React Hook Form + Zod; permite producto terminado o materia prima y precarga los datos al editar.
+- `frontend/src/features/inventario/components/ModalAjusteStock.jsx` — Entradas/salidas rápidas de productos y materia prima con selección de ítem, cantidad, motivo y vista previa del stock resultante.
+- `frontend/src/features/inventario/components/ModalConfirmacion.jsx` — Confirmación destructiva reutilizable antes de eliminar una fila.
 
-### PASO 4 — Pendiente
+Archivos modificados:
+- `frontend/src/features/inventario/hooks/useInventario.js` — CRUD conectado a los modales, `todosLosItems` expuesto para el ajuste, `color_hex` derivado y toasts de éxito/error.
+- `frontend/src/features/inventario/pages/InventarioPage.jsx` — Montaje condicional de los tres modales y conexión con las acciones del hook.
+- `frontend/src/hooks/useAviso.js` — Soporte de tonos (`info`, `exito`, `alerta`, `peligro`) manteniendo compatibilidad con `mostrar(texto, duracion)`.
+- `frontend/src/components/Aviso.jsx` — Colores por tono y `role="alert"` para los avisos de error.
+- `CONTEXTO_INVENTARIO.md` — Estado, checklist y log actualizados.
+
+Validaciones implementadas:
+- Descripción obligatoria (mín. 2 caracteres).
+- Tipo, categoría, color y unidad de medida obligatorios; la categoría debe corresponder al tipo elegido.
+- Cantidad inicial, stock mínimo y precio numéricos y no negativos.
+- En ajustes de salida, la cantidad no puede superar el stock disponible.
+- Mensajes de error junto a cada campo y toast de error al intentar enviar un formulario inválido.
+
+### PASO 4 — Pendiente (no iniciar sin confirmación del usuario)
+Objetivo: sustituir los datos simulados por la API real y cerrar la revisión final.
+
 Archivos a crear:
-- `frontend/src/features/inventario/api/inventarioApi.js`
+- `frontend/src/features/inventario/api/inventarioApi.js` — capa de servicios HTTP (listar, crear, editar, eliminar y ajustar stock) usando `src/services/http.js`.
+- `frontend/src/features/inventario/api/catalogosApi.js` (si el backend expone los catálogos) — colores, categorías y unidades.
+
+Archivos a modificar:
+- `frontend/src/features/inventario/hooks/useInventario.js` — reemplazar el CRUD simulado por `useQuery` + `useMutation` de TanStack Query, con invalidación de caché y estados de carga/error.
+- `frontend/src/features/inventario/components/ModalProducto.jsx` y `ModalAjusteStock.jsx` — estados de envío (`loading`) y errores devueltos por la API.
+- `frontend/src/features/inventario/utils/catalogos.js` — retirar los catálogos temporales cuando lleguen del backend.
+
+Archivos a retirar al validar la API:
+- `frontend/src/features/inventario/api/mockData.js`
+
+Pendiente de confirmación del usuario antes de iniciar.

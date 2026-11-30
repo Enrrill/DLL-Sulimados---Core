@@ -9,13 +9,16 @@
  *   FiltrosInventario
  *   TablaInventario  (filtrada y paginada)
  *
- * Los modales (ModalProducto, ModalAjusteStock, ModalConfirmacion)
- * se integran en el Paso 3.
+ * Los modales (ModalProducto, ModalAjusteStock, ModalConfirmacion) se montan
+ * condicionalmente según el estado `modal` de useInventario.
  */
 
 import { CabeceraPagina } from "../../../app/layout/AppShell";
 import { Button } from "../../../components/Button";
 import { FiltrosInventario } from "../components/FiltrosInventario";
+import { ModalAjusteStock } from "../components/ModalAjusteStock";
+import { ModalConfirmacion } from "../components/ModalConfirmacion";
+import { ModalProducto } from "../components/ModalProducto";
 import { TablaInventario } from "../components/TablaInventario";
 import { useInventario } from "../hooks/useInventario";
 
@@ -131,14 +134,43 @@ export function InventarioPage() {
         onEliminar={inv.abrirConfirmarEliminar}
       />
 
-      {/*
-       * ── Modales ──────────────────────────────────────────────────
-       * Se agregan en el Paso 3:
-       *   {inv.modal === "nuevo"             && <ModalProducto ... />}
-       *   {inv.modal === "editar"            && <ModalProducto editar ... />}
-       *   {inv.modal === "ajuste"            && <ModalAjusteStock ... />}
-       *   {inv.modal === "confirmarEliminar" && <ModalConfirmacion ... />}
-       */}
+      {/* ── Modales ────────────────────────────────────────────────── */}
+      {inv.modal === "nuevo" && (
+        <ModalProducto
+          modo="nuevo"
+          tipoInicial={inv.pestana}
+          onGuardar={inv.crearItem}
+          onCerrar={inv.cerrarModal}
+        />
+      )}
+
+      {inv.modal === "editar" && inv.itemSeleccionado && (
+        <ModalProducto
+          modo="editar"
+          item={inv.itemSeleccionado}
+          onGuardar={inv.editarItem}
+          onCerrar={inv.cerrarModal}
+        />
+      )}
+
+      {inv.modal === "ajuste" && (
+        <ModalAjusteStock
+          items={inv.todosLosItems}
+          onGuardar={inv.ajustarStock}
+          onCerrar={inv.cerrarModal}
+        />
+      )}
+
+      {inv.modal === "confirmarEliminar" && inv.itemSeleccionado && (
+        <ModalConfirmacion
+          titulo="Eliminar ítem"
+          mensaje="¿Seguro que deseas eliminar este ítem del inventario?"
+          detalle={inv.itemSeleccionado.descripcion}
+          textoConfirmar="Eliminar"
+          onConfirmar={() => inv.eliminarItem(inv.itemSeleccionado.id)}
+          onCerrar={inv.cerrarModal}
+        />
+      )}
     </>
   );
 }
