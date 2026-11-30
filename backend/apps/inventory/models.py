@@ -11,6 +11,7 @@ from django.utils import timezone
 from backend.apps.inventory.choices import (
     EstadoGuiaTransferencia,
     EstadoLineaGuia,
+    EstadoLote,
     Moneda,
     TipoMovimiento,
 )
@@ -143,6 +144,18 @@ class Lote(TimeStampedModel, ActivoMixin):
         blank=True,
         help_text="Vigencia del lote; vacío si no caduca",
     )
+    estado = models.CharField(
+        "estado",
+        max_length=20,
+        choices=EstadoLote.choices,
+        default=EstadoLote.DISPONIBLE,
+    )
+    motivo_desperdicio = models.TextField(
+        "motivo de desperdicio",
+        blank=True,
+        default="",
+        help_text="Causa registrada al consolidar el lote en DESPERDICIO",
+    )
 
     class Meta:
         verbose_name = "lote"
@@ -167,6 +180,10 @@ class Lote(TimeStampedModel, ActivoMixin):
             models.CheckConstraint(
                 condition=models.Q(moneda__in=Moneda.values),
                 name="inventory_lote_moneda_ck",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(estado__in=EstadoLote.values),
+                name="inventory_lote_estado_ck",
             ),
         ]
 
