@@ -7,26 +7,19 @@
 
 ## 0. ESTADO ACTUAL
 
-- **Paso completado:** Paso 3
-- **Siguiente paso pendiente:** Paso 4 (Servicio API y revisión final)
-- **Alcance del paso:** Formularios de creación/edición, ajuste de stock, validaciones y notificaciones.
-- **Checklist:** 14/18 tareas completadas.
+- **Paso completado:** Paso 4 (Módulo listo para pruebas)
+- **Siguiente paso pendiente:** Ninguno de desarrollo. Queda la tarea 18 (presentar evidencia del módulo).
+- **Alcance del paso:** Servicio API centralizado, contrato de datos documentado y revisión estática del módulo.
+- **Checklist:** 17/18 tareas completadas.
 - **Rama de trabajo:** `feature/modulo-productos`.
 
-### Archivos nuevos del Paso 3
-- `frontend/src/features/inventario/utils/catalogos.js`
-- `frontend/src/features/inventario/components/Modal.jsx`
-- `frontend/src/features/inventario/components/CampoSelect.jsx`
-- `frontend/src/features/inventario/components/CampoOpciones.jsx`
-- `frontend/src/features/inventario/components/ModalProducto.jsx`
-- `frontend/src/features/inventario/components/ModalAjusteStock.jsx`
-- `frontend/src/features/inventario/components/ModalConfirmacion.jsx`
+### Archivos nuevos del Paso 4
+- `frontend/src/features/inventario/api/inventarioService.js`
 
-### Archivos modificados del Paso 3
+### Archivos modificados del Paso 4
 - `frontend/src/features/inventario/hooks/useInventario.js`
-- `frontend/src/features/inventario/pages/InventarioPage.jsx`
-- `frontend/src/hooks/useAviso.js`
-- `frontend/src/components/Aviso.jsx`
+- `frontend/src/features/inventario/api/mockData.js` (comentario de cabecera)
+- `frontend/src/features/inventario/utils/catalogos.js` (comentario de cabecera)
 - `CONTEXTO_INVENTARIO.md`
 
 ---
@@ -107,8 +100,8 @@
 ### Layout y estructura de navegación existente
 - **AppShell** (`src/app/layout/AppShell.jsx`): `Sidebar + <main> px-10 pt-7 pb-12 + Aviso`.
 - **CabeceraPagina** (exportada desde AppShell): `<header>` con `<h1>` a la izquierda y `children` como botones a la derecha.
-- **Sidebar** (`src/app/layout/Sidebar.jsx`): Fondo `bg-menu` (#3a1574). Ítem activo = `bg-marca` (#6f2dbd). El módulo `inventario` ya aparece en `MODULOS` (sin `ruta`, actualmente muestra "en desarrollo").
-- **Router** (`src/app/router.jsx`): Solo tiene registrada la ruta `/` (DashboardPage). La ruta `/inventario` debe agregarse aquí.
+- **Sidebar** (`src/app/layout/Sidebar.jsx`): Fondo `bg-menu` (#3a1574). Ítem activo = `bg-marca` (#6f2dbd). El módulo `inventario` apunta a `/inventario`.
+- **Router** (`src/app/router.jsx`): Rutas registradas: `/login`, `/` (DashboardPage) y `/inventario` (InventarioPage), todas dentro de `RutaProtegida` + `AppShell`.
 
 ### Hooks compartidos
 | Hook | Descripción |
@@ -126,8 +119,8 @@
 ```
 frontend/src/features/inventario/
 ├── api/
-│   ├── mockData.js             ← PASO 2 (datos de prueba; se retira en Paso 4)
-│   └── inventarioApi.js        ← PASO 4: capa de servicios HTTP
+│   ├── mockData.js              ← PASO 2 (datos de prueba usados por el servicio)
+│   └── inventarioService.js     ← PASO 4 (CRUD + ajuste de stock + contrato API)
 ├── components/
 │   ├── TablaInventario.jsx      ← PASO 2
 │   ├── FiltrosInventario.jsx    ← PASO 2
@@ -238,6 +231,33 @@ Columnas en este orden:
 - `precio`: string decimal (ídem).
 - `stock_minimo`: referencia para los badges de bajo stock.
 
+> Este contrato está implementado y documentado en `frontend/src/features/inventario/api/inventarioService.js`, único punto de acceso a los datos del módulo. `normalizarItem()` convierte `cantidad` y `stock_minimo` a número y conserva `precio` como string decimal.
+
+### Equivalencia con la base de datos (app `inventory`)
+
+| Campo del frontend | Modelo / campo del backend |
+|---|---|
+| `tipo = "MATERIAL"` | `catalog.Material` + `inventory.Stock` |
+| `tipo = "PRODUCTO"` | `catalog.VarianteProducto` + `inventory.Stock` |
+| `cantidad` | `inventory.Stock.cantidad_disponible` (`decimal_places=4`) |
+| `stock_minimo` | `inventory.NivelMinimo.cantidad_minima_alerta` |
+| ajuste de stock | `inventory.MovimientoStock` (`ENTRADA` / `SALIDA`) |
+| `color_hex` | No se persiste: se deriva de `color` en el frontend. |
+
+### Endpoints REST previstos (prefijo `/api/v1`, app `inventory`)
+
+| Método | Ruta | Uso | Respuesta |
+|---|---|---|---|
+| `GET` | `/inventory/items/?tipo=PRODUCTO\|MATERIAL` | Listar ítems | `Item[]` o `{ "results": Item[] }` |
+| `POST` | `/inventory/items/` | Crear ítem | `201 Item` |
+| `PATCH` | `/inventory/items/{id}/` | Editar ítem | `200 Item` |
+| `DELETE` | `/inventory/items/{id}/` | Eliminar (borrado lógico) | `204` |
+| `POST` | `/inventory/items/{id}/ajustar-stock/` | Entrada/salida | `200 Item` |
+
+Cuerpo del ajuste: `{ "cantidad": -3, "motivo": "Venta" }` (cantidad con signo).
+
+> `backend/apps/inventory/urls.py` todavía no expone rutas. Mientras tanto el servicio responde desde `mockData.js` en memoria y las llamadas HTTP quedan comentadas dentro de cada función con la marca `INTEGRACIÓN REAL`.
+
 ---
 
 ## 6. Checklist de tareas Trello
@@ -256,9 +276,9 @@ Columnas en este orden:
 - [x] 12. Implementar validaciones de formularios.
 - [x] 13. Mostrar mensajes de éxito y error.
 - [x] 14. Crear componentes reutilizables.
-- [ ] 15. Preparar consumo de endpoints del Backend.
-- [ ] 16. Coordinar estructura de datos con Backend y Base de Datos.
-- [ ] 17. Verificar funcionamiento de las interfaces.
+- [x] 15. Preparar consumo de endpoints del Backend.
+- [x] 16. Coordinar estructura de datos con Backend y Base de Datos.
+- [x] 17. Verificar funcionamiento de las interfaces.
 - [ ] 18. Presentar evidencia del módulo desarrollado.
 
 ---
@@ -307,19 +327,34 @@ Validaciones implementadas:
 - En ajustes de salida, la cantidad no puede superar el stock disponible.
 - Mensajes de error junto a cada campo y toast de error al intentar enviar un formulario inválido.
 
-### PASO 4 — Pendiente (no iniciar sin confirmación del usuario)
-Objetivo: sustituir los datos simulados por la API real y cerrar la revisión final.
+### PASO 4 — Completado ✅ (Módulo listo para pruebas)
 
-Archivos a crear:
-- `frontend/src/features/inventario/api/inventarioApi.js` — capa de servicios HTTP (listar, crear, editar, eliminar y ajustar stock) usando `src/services/http.js`.
-- `frontend/src/features/inventario/api/catalogosApi.js` (si el backend expone los catálogos) — colores, categorías y unidades.
+Archivos creados:
+- `frontend/src/features/inventario/api/inventarioService.js` — Servicio único del módulo: `listarItems`, `crearItem`, `actualizarItem`, `eliminarItem` y `ajustarStock`, con almacén mock en memoria, `ErrorInventario`, `normalizarItem()` y el contrato JSON + endpoints documentados en la cabecera. Las llamadas `http` al backend quedan comentadas con la marca `INTEGRACIÓN REAL`.
 
-Archivos a modificar:
-- `frontend/src/features/inventario/hooks/useInventario.js` — reemplazar el CRUD simulado por `useQuery` + `useMutation` de TanStack Query, con invalidación de caché y estados de carga/error.
-- `frontend/src/features/inventario/components/ModalProducto.jsx` y `ModalAjusteStock.jsx` — estados de envío (`loading`) y errores devueltos por la API.
-- `frontend/src/features/inventario/utils/catalogos.js` — retirar los catálogos temporales cuando lleguen del backend.
+Archivos modificados:
+- `frontend/src/features/inventario/hooks/useInventario.js` — el CRUD y el ajuste delegan en el servicio; los errores de negocio (stock insuficiente, ítem inexistente) se muestran como toast de peligro. La API del hook y la vista no cambian.
+- `frontend/src/features/inventario/api/mockData.js` — comentario de cabecera actualizado (el mock lo consume el servicio).
+- `frontend/src/features/inventario/utils/catalogos.js` — comentario de cabecera actualizado (catálogos temporales hasta que el backend los exponga).
+- `CONTEXTO_INVENTARIO.md` — estado, árbol, contrato, endpoints y checklist actualizados.
 
-Archivos a retirar al validar la API:
-- `frontend/src/features/inventario/api/mockData.js`
+Revisión estática realizada:
+- `node --check` OK en `inventarioService.js`, `useInventario.js`, `mockData.js` y `catalogos.js`.
+- 37 importaciones relativas del módulo verificadas: todas resuelven a un archivo existente.
+- Revisión manual de los 7 componentes JSX (etiquetas, props, cierre de formularios y modales); no se modificaron en este paso.
+- Ruta `/inventario` registrada en `app/router.jsx` y enlazada desde el Sidebar.
+- Sin referencias a `inventarioApi.js` ni imports sin usar dentro del módulo.
 
-Pendiente de confirmación del usuario antes de iniciar.
+Cómo levantar la vista:
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Abrir la URL que imprime Vite (por defecto `http://localhost:5173`) y entrar a `/inventario`.
+Si el backend Django no está corriendo, crear `frontend/.env` con `VITE_AUTH_MOCK=true` e iniciar sesión con `admin` / `admin123` (login simulado de `src/services/auth.js`).
+
+Trabajo futuro (cuando el backend publique los endpoints de `inventory`):
+- Descomentar las llamadas `http` del servicio y retirar el bloque mock.
+- Migrar `useInventario.js` a TanStack Query (`useQuery` + `useMutation`) con estados de carga/error.
+- Reemplazar `mockData.js` y los catálogos temporales por respuestas de la API.

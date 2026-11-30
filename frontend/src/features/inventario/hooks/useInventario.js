@@ -7,23 +7,18 @@
  *   - Paginación.
  *   - Modal activo: "nuevo" | "editar" | "ajuste" | "confirmarEliminar" | null.
  *   - Ítem seleccionado para editar o eliminar.
- *   - CRUD sobre el array de datos (simulado con mock; en Paso 4 se conecta a la API).
+ *   - CRUD y ajuste de stock delegados a `api/inventarioService.js`.
  *   - Notificaciones toast de éxito/error al crear, editar, ajustar o eliminar.
  *
- * En el Paso 4 las funciones crearItem / editarItem / eliminarItem / ajustarStock
- * se reemplazarán por mutations de TanStack Query que llaman a inventarioApi.js.
+ * El servicio conserva los datos de prueba en memoria hasta que el backend
+ * publique los endpoints; este hook no cambia al conectar la API.
  */
 
 import { useMemo, useState } from "react";
 import { useAviso } from "../../../hooks/useAviso";
 import { cantidad as formatoCantidad } from "../../../utils/formato";
-import {
-  categoriasUnicas,
-  coloresUnicos,
-  MATERIALES_MOCK,
-  PRODUCTOS_MOCK,
-} from "../api/mockData";
-import { hexDeColor } from "../utils/catalogos";
+import * as inventarioService from "../api/inventarioService";
+import { categoriasUnicas, coloresUnicos } from "../api/mockData";
 
 const POR_PAGINA = 10;
 
@@ -31,9 +26,10 @@ export function useInventario() {
   /* ── Notificaciones visuales (toast global) ── */
   const mostrarAviso = useAviso((s) => s.mostrar);
 
-  /* ── Datos base (se reemplaza por useQuery en Paso 4) ── */
-  const [productos, setProductos]  = useState(PRODUCTOS_MOCK);
-  const [materiales, setMateriales] = useState(MATERIALES_MOCK);
+  /* ── Datos base (el servicio los entrega desde el mock) ── */
+  const [datosIniciales] = useState(inventarioService.obtenerItemsIniciales);
+  const [productos, setProductos] = useState(datosIniciales.productos);
+  const [materiales, setMateriales] = useState(datosIniciales.materiales);
 
   /* ── Pestaña activa ── */
   const [pestana, setPestana] = useState("PRODUCTO"); // "PRODUCTO" | "MATERIAL"
@@ -119,78 +115,93 @@ export function useInventario() {
     setItemSeleccionado(null);
   }
 
-  /* ── CRUD simulado (se reemplaza en Paso 4 por mutaciones de la API) ── */
-  const setterActivo = pestana === "PRODUCTO" ? setProductos : setMateriales;
+  /** Setter de la lista que corresponde al tipo del ítem. */
+  function setterDe(tipo) {
+    return tipo === "MATERIAL" ? setMateriales : setProductos;
+  }
 
   /**
    * Crea un nuevo ítem en la pestaña que corresponda a su tipo.
    * @param {object} datos — campos del formulario sin `id`.
    */
-  function crearItem(datos) {
-    const nuevo = {
-      ...datos,
-      id: Date.now(), // id temporal hasta conectar la API
-      activo: true,
-      color_hex: datos.color_hex ?? hexDeColor(datos.color),
-    };
+  async function crearItem(datos) {
+    try {
+      const nuevo = await inventarioService.crearItem(datos);
+      setterDe(nuevo.tipo)((prev) => [...prev, nuevo]);
 
-    const setterDestino =
-      datos.tipo === "MATERIAL" ? setMateriales : setProductos;
-    setterDestino((prev) => [...prev, nuevo]);
+      /* Lleva al usuario a la pestaña del ítem creado, limpia los filtros y
+         salta a la última página para que el nuevo registro quede visible. */
+      const totalDestino =
+        (nuevo.tipo === "MATERIAL" ? materiales.length : productos.length) + 1;
 
-    /* Lleva al usuario a la pestaña del ítem creado, limpia los filtros y
-       salta a la última página para que el nuevo registro quede visible. */
-    const totalDestino =
-      (datos.tipo === "MATERIAL" ? materiales.length : productos.length) + 1;
+      setPestana(nuevo.tipo);
+      setBusqueda("");
+      setCategoria("");
+      setColor("");
+      setSoloSinStock(false);
+      setPagina(Math.max(1, Math.ceil(totalDestino / POR_PAGINA)));
 
-    setPestana(nuevo.tipo);
-    setBusqueda("");
-    setCategoria("");
-    setColor("");
-    setSoloSinStock(false);
-    setPagina(Math.max(1, Math.ceil(totalDestino / POR_PAGINA)));
-
-    mostrarAviso(`"${nuevo.descripcion}" se agregó al inventario.`, {
-      tono: "exito",
-    });
-    cerrarModal();
+      mostrarAviso(`"${nuevo.descripcion}" se agregó al inventario.`, {
+        tono: "exito",
+      });
+      cerrarModal();
+    } catch (error) {
+      mostrarAviso(
+        error?.message ?? "No se pudo agregar el ítem al inventario.",
+        { tono: "peligro" }
+      );
+    }
   }
 
   /**
    * Actualiza el ítem seleccionado conservando su id y tipo.
    * @param {object} datos — campos del formulario (sin `id`).
    */
-  function editarItem(datos) {
+  async function editarItem(datos) {
     if (!itemSeleccionado) return;
 
-    const actualizado = { ...itemSeleccionado, ...datos };
+    try {
+      const actualizado = await inventarioService.actualizarItem(
+        itemSeleccionado.id,
+        datos
+      );
 
-    setterActivo((prev) =>
-      prev.map((item) => (item.id === actualizado.id ? actualizado : item))
-    );
+      setterDe(actualizado.tipo)((prev) =>
+        prev.map((item) => (item.id === actualizado.id ? actualizado : item))
+      );
 
-    mostrarAviso(`"${actualizado.descripcion}" se actualizó correctamente.`, {
-      tono: "exito",
-    });
-    cerrarModal();
+      mostrarAviso(`"${actualizado.descripcion}" se actualizó correctamente.`, {
+        tono: "exito",
+      });
+      cerrarModal();
+    } catch (error) {
+      mostrarAviso(error?.message ?? "No se pudo actualizar el ítem.", {
+        tono: "peligro",
+      });
+    }
   }
 
   /**
    * Elimina un ítem por su id (después de la confirmación del usuario).
    * @param {number} id
    */
-  function eliminarItem(id) {
-    const item = itemsBase.find((registro) => registro.id === id);
+  async function eliminarItem(id) {
+    try {
+      const eliminado = await inventarioService.eliminarItem(id);
 
-    setterActivo((prev) => prev.filter((registro) => registro.id !== id));
+      setterDe(eliminado.tipo)((prev) =>
+        prev.filter((item) => item.id !== eliminado.id)
+      );
 
-    mostrarAviso(
-      item
-        ? `"${item.descripcion}" se eliminó del inventario.`
-        : "El ítem se eliminó del inventario.",
-      { tono: "exito" }
-    );
-    cerrarModal();
+      mostrarAviso(`"${eliminado.descripcion}" se eliminó del inventario.`, {
+        tono: "exito",
+      });
+      cerrarModal();
+    } catch (error) {
+      mostrarAviso(error?.message ?? "No se pudo eliminar el ítem.", {
+        tono: "peligro",
+      });
+    }
   }
 
   /**
@@ -199,40 +210,30 @@ export function useInventario() {
    * @param {number} delta  — positivo = entrada, negativo = salida
    * @param {string} motivo — motivo del movimiento (opcional)
    */
-  function ajustarStock(id, delta, motivo = "Ajuste manual") {
-    const esMaterial = materiales.some((registro) => registro.id === id);
-    const lista = esMaterial ? materiales : productos;
-    const item = lista.find((registro) => registro.id === id);
-
-    if (!item) {
-      mostrarAviso("No se encontró el ítem seleccionado.", { tono: "peligro" });
-      return;
-    }
-
-    const nuevoStock = Number(item.cantidad) + delta;
-
-    if (nuevoStock < 0) {
-      mostrarAviso(
-        `No hay stock suficiente de "${item.descripcion}" para registrar la salida.`,
-        { tono: "peligro" }
+  async function ajustarStock(id, delta, motivo = "Ajuste manual") {
+    try {
+      const actualizado = await inventarioService.ajustarStock(
+        id,
+        delta,
+        motivo
       );
-      return;
+
+      setterDe(actualizado.tipo)((prev) =>
+        prev.map((item) => (item.id === actualizado.id ? actualizado : item))
+      );
+
+      mostrarAviso(
+        `${delta > 0 ? "Entrada" : "Salida"} de ${formatoCantidad(
+          Math.abs(delta)
+        )} ${actualizado.unidad_medida} · ${motivo} · "${actualizado.descripcion}".`,
+        { tono: "exito", duracion: 3400 }
+      );
+      cerrarModal();
+    } catch (error) {
+      mostrarAviso(error?.message ?? "No se pudo ajustar el stock.", {
+        tono: "peligro",
+      });
     }
-
-    const setter = esMaterial ? setMateriales : setProductos;
-    setter((prev) =>
-      prev.map((registro) =>
-        registro.id === id ? { ...registro, cantidad: nuevoStock } : registro
-      )
-    );
-
-    mostrarAviso(
-      `${delta > 0 ? "Entrada" : "Salida"} de ${formatoCantidad(
-        Math.abs(delta)
-      )} ${item.unidad_medida} · ${motivo} · "${item.descripcion}".`,
-      { tono: "exito", duracion: 3400 }
-    );
-    cerrarModal();
   }
 
   return {

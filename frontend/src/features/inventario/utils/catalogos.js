@@ -5,8 +5,8 @@
  * unidades de medida y motivos de ajuste) para que el formulario de creación,
  * el de edición y el de ajuste de stock trabajen con los mismos valores.
  *
- * IMPORTANTE: estos catálogos son temporales. En el Paso 4 se reemplazarán por
- * los endpoints de catálogo que exponga el backend.
+ * IMPORTANTE: estos catálogos son temporales. Se reemplazarán por los
+ * endpoints de catálogo cuando el backend los exponga.
  */
 
 /** Colores disponibles con su valor CSS para el punto visual (ColorDot). */

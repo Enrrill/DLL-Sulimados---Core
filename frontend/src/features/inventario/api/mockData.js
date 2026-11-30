@@ -14,8 +14,10 @@
  *   precio        : string   — precio unitario en USD (DecimalField → string)
  *   activo        : boolean
  *
- * IMPORTANTE: Este archivo es temporal. En el Paso 4 se reemplaza por
- * llamadas reales a la API de Django mediante inventarioApi.js.
+ * IMPORTANTE: Este archivo es temporal. `inventarioService.js` lo usa como
+ * almacén en memoria mientras el backend no publique los endpoints; cuando
+ * eso ocurra, el servicio pasará a llamar a la API de Django y este archivo
+ * se retirará.
  */
 
 export const PRODUCTOS_MOCK = [
