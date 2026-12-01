@@ -8,8 +8,8 @@ import { useAuth } from "../hooks/useAuth";
  *   POST /api/v1/auth/token/refresh/  { refresh } -> { access, refresh }   (services/http.js)
  *   GET  /api/v1/core/perfil/         -> datos del usuario (UsuarioSerializer)
  *
- * El backend todavía no tiene ruta de logout (falta la app token_blacklist):
- * cerrar sesión solo borra los tokens del navegador.
+ * El backend también ofrece POST /api/v1/auth/token/logout/ para revocar el
+ * refresh token; cerrarSesion actualmente solo borra los tokens del navegador.
  *
  * Con VITE_AUTH_MOCK=true el login se simula en el navegador con USUARIO_DEMO,
  * para trabajar sin el backend levantado.

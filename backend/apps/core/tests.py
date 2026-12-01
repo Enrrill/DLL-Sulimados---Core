@@ -67,9 +67,12 @@ class CoreModelsTest(TestCase):
         self.assertEqual(contador.numero_actual, 2)
 
 
-class CoreAuthSessionTest(APITestCase):
+class CoreAuthJWTTest(APITestCase):
+    token_url = "/api/v1/auth/token/"
+    refresh_url = "/api/v1/auth/token/refresh/"
+    logout_url = "/api/v1/auth/token/logout/"
+
     def setUp(self):
-        self.client.enforce_csrf_checks = True
         self.local = Local.objects.create(
             codigo="L01",
             nombre="Local Principal",
@@ -81,95 +84,100 @@ class CoreAuthSessionTest(APITestCase):
             local=self.local,
         )
 
-    def obtener_csrf(self):
-        response = self.client.get("/api/v1/core/auth/csrf/")
-        self.assertEqual(response.status_code, 200)
-        return self.client.cookies["csrftoken"].value
-
-    def test_login_perfil_y_logout_por_sesion(self):
-        csrf_token = self.obtener_csrf()
+    def iniciar_sesion(self, user=None, password="securepassword"):
+        user = user or self.user
         response = self.client.post(
-            "/api/v1/core/auth/login/",
-            {"nombre_usuario": "testuser", "password": "securepassword"},
-            HTTP_X_CSRFTOKEN=csrf_token,
+            self.token_url,
+            {"nombre_usuario": user.nombre_usuario, "password": password},
+            format="json",
         )
-
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["nombre_usuario"], "testuser")
-        self.assertIn("sessionid", self.client.cookies)
+        self.assertIn("access", response.data)
+        self.assertIn("refresh", response.data)
+        return response.data
 
+    def autenticar(self, user=None, password="securepassword"):
+        tokens = self.iniciar_sesion(user, password)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
+        return tokens
+
+    def test_login_perfil_y_logout_por_jwt(self):
+        tokens = self.autenticar()
         response = self.client.get("/api/v1/core/perfil/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["id"], self.user.id)
 
         response = self.client.post(
-            "/api/v1/core/auth/logout/",
-            HTTP_X_CSRFTOKEN=csrf_token,
+            self.logout_url,
+            {"refresh": tokens["refresh"]},
+            format="json",
         )
-        self.assertEqual(response.status_code, 204)
+        self.assertEqual(response.status_code, 200)
 
+        response = self.client.post(
+            self.refresh_url,
+            {"refresh": tokens["refresh"]},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 401)
+
+    def test_refresh_rota_token_y_rechaza_el_anterior(self):
+        tokens = self.iniciar_sesion()
         response = self.client.get("/api/v1/core/perfil/")
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 401)
+
+        refresh_response = self.client.post(
+            self.refresh_url,
+            {"refresh": tokens["refresh"]},
+            format="json",
+        )
+        self.assertEqual(refresh_response.status_code, 200)
+        self.assertIn("access", refresh_response.data)
+        self.assertIn("refresh", refresh_response.data)
+        self.assertNotEqual(refresh_response.data["refresh"], tokens["refresh"])
+
+        replay_response = self.client.post(
+            self.refresh_url,
+            {"refresh": tokens["refresh"]},
+            format="json",
+        )
+        self.assertEqual(replay_response.status_code, 401)
 
     def test_login_rechaza_credenciales_invalidas(self):
-        csrf_token = self.obtener_csrf()
         response = self.client.post(
-            "/api/v1/core/auth/login/",
+            self.token_url,
             {"nombre_usuario": "testuser", "password": "incorrecta"},
-            HTTP_X_CSRFTOKEN=csrf_token,
+            format="json",
         )
-
         self.assertEqual(response.status_code, 401)
 
     def test_login_rechaza_campos_incompletos(self):
-        csrf_token = self.obtener_csrf()
         response = self.client.post(
-            "/api/v1/core/auth/login/",
+            self.token_url,
             {"nombre_usuario": "testuser"},
-            HTTP_X_CSRFTOKEN=csrf_token,
+            format="json",
         )
-
         self.assertEqual(response.status_code, 400)
-
-    def test_login_sin_token_csrf_es_rechazado(self):
-        response = self.client.post(
-            "/api/v1/core/auth/login/",
-            {"nombre_usuario": "testuser", "password": "securepassword"},
-        )
-
-        self.assertEqual(response.status_code, 403)
 
     def test_usuario_inactivo_no_puede_iniciar_sesion(self):
         self.user.activo = False
         self.user.save(update_fields=["activo"])
-        csrf_token = self.obtener_csrf()
 
         response = self.client.post(
-            "/api/v1/core/auth/login/",
+            self.token_url,
             {"nombre_usuario": "testuser", "password": "securepassword"},
-            HTTP_X_CSRFTOKEN=csrf_token,
+            format="json",
         )
-
         self.assertEqual(response.status_code, 401)
 
-    def test_perfil_y_logout_sin_sesion_son_rechazados(self):
+    def test_perfil_sin_token_es_rechazado(self):
         response = self.client.get("/api/v1/core/perfil/")
-        self.assertEqual(response.status_code, 403)
-
-        response = self.client.post("/api/v1/core/auth/logout/")
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 401)
 
     def test_vendedor_no_puede_listar_usuarios(self):
         self.user.rol = "vendedor"
         self.user.save(update_fields=["rol"])
-        csrf_token = self.obtener_csrf()
-
-        response = self.client.post(
-            "/api/v1/core/auth/login/",
-            {"nombre_usuario": "testuser", "password": "securepassword"},
-            HTTP_X_CSRFTOKEN=csrf_token,
-        )
-        self.assertEqual(response.status_code, 200)
+        self.autenticar()
 
         response = self.client.get("/api/v1/core/usuarios/")
         self.assertEqual(response.status_code, 403)
@@ -177,14 +185,7 @@ class CoreAuthSessionTest(APITestCase):
     def test_administrador_puede_listar_usuarios(self):
         self.user.rol = "admin"
         self.user.save(update_fields=["rol"])
-        csrf_token = self.obtener_csrf()
-
-        response = self.client.post(
-            "/api/v1/core/auth/login/",
-            {"nombre_usuario": "testuser", "password": "securepassword"},
-            HTTP_X_CSRFTOKEN=csrf_token,
-        )
-        self.assertEqual(response.status_code, 200)
+        self.autenticar()
 
         response = self.client.get("/api/v1/core/usuarios/")
         self.assertEqual(response.status_code, 200)
@@ -192,14 +193,7 @@ class CoreAuthSessionTest(APITestCase):
     def test_gerente_puede_ver_locales_pero_no_crearlos(self):
         self.user.rol = "gerente"
         self.user.save(update_fields=["rol"])
-        csrf_token = self.obtener_csrf()
-
-        response = self.client.post(
-            "/api/v1/core/auth/login/",
-            {"nombre_usuario": "testuser", "password": "securepassword"},
-            HTTP_X_CSRFTOKEN=csrf_token,
-        )
-        self.assertEqual(response.status_code, 200)
+        self.autenticar()
 
         response = self.client.get("/api/v1/core/locales/")
         self.assertEqual(response.status_code, 200)
@@ -207,6 +201,6 @@ class CoreAuthSessionTest(APITestCase):
         response = self.client.post(
             "/api/v1/core/locales/",
             {"codigo": "L02", "nombre": "Local Secundario"},
-            HTTP_X_CSRFTOKEN=csrf_token,
+            format="json",
         )
         self.assertEqual(response.status_code, 403)
