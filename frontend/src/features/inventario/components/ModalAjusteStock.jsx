@@ -74,7 +74,7 @@ export function ModalAjusteStock({ items = [], onGuardar, onCerrar }) {
       itemId: "",
       direccion: "entrada",
       cantidad: "",
-      motivo: MOTIVOS_AJUSTE[0],
+      motivo: "",
     },
     mode: "onTouched",
   });
@@ -256,6 +256,7 @@ export function ModalAjusteStock({ items = [], onGuardar, onCerrar }) {
               </>
             }
             opciones={MOTIVOS_AJUSTE}
+            placeholder="Selecciona un motivo"
             error={errors.motivo?.message}
             {...register("motivo")}
           />

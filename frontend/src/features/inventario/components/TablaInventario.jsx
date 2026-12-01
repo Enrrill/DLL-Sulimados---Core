@@ -10,6 +10,7 @@
  *
  * Props:
  *   items         : array   — ítems ya filtrados (todos, no paginados)
+ *   valorTotal    : number | string — total precalculado opcional desde la API
  *   porPagina     : number  — filas por página (default 10)
  *   pagina        : number  — página actual (1-based)
  *   setPagina     : fn
@@ -27,6 +28,7 @@ const td = "px-4 py-3 text-sm";
 
 export function TablaInventario({
   items,
+  valorTotal: valorTotalApi,
   porPagina = 10,
   pagina,
   setPagina,
@@ -40,11 +42,14 @@ export function TablaInventario({
   const inicio       = (paginaSegura - 1) * porPagina;
   const itemsPagina  = items.slice(inicio, inicio + porPagina);
 
-  /* ── Valor total de los ítems filtrados (no solo la página actual) ── */
-  const valorTotal = items.reduce(
-    (acc, item) => acc + Number(item.cantidad) * Number(item.precio),
-    0
-  );
+  /* ── Valor total: usa el total de la API o suma `valor_stock` ya provisto por la API ── */
+  const valorTotal =
+    valorTotalApi ??
+    items.reduce(
+      (acc, item) =>
+        acc + Number(item.valor_stock ?? item.valor_en_stock ?? 0),
+      0
+    );
 
   /* ── Estado vacío ── */
   if (items.length === 0) {
@@ -77,8 +82,7 @@ export function TablaInventario({
 
           <tbody>
             {itemsPagina.map((item, idx) => {
-              const valorStock =
-                Number(item.cantidad) * Number(item.precio);
+              const valorStock = item.valor_stock ?? item.valor_en_stock ?? 0;
 
               return (
                 <tr

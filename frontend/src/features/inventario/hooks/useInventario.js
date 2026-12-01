@@ -14,7 +14,7 @@
  * publique los endpoints; este hook no cambia al conectar la API.
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAviso } from "../../../hooks/useAviso";
 import { cantidad as formatoCantidad } from "../../../utils/formato";
 import * as inventarioService from "../api/inventarioService";
@@ -26,10 +26,38 @@ export function useInventario() {
   /* ── Notificaciones visuales (toast global) ── */
   const mostrarAviso = useAviso((s) => s.mostrar);
 
-  /* ── Datos base (el servicio los entrega desde el mock) ── */
+  /* ── Datos base: hidratación inmediata solo en mock; en modo real carga por API ── */
   const [datosIniciales] = useState(inventarioService.obtenerItemsIniciales);
   const [productos, setProductos] = useState(datosIniciales.productos);
   const [materiales, setMateriales] = useState(datosIniciales.materiales);
+  const [cargando, setCargando] = useState(!inventarioService.esModoMock());
+
+  useEffect(() => {
+    if (inventarioService.esModoMock()) return undefined;
+
+    let cancelado = false;
+
+    inventarioService
+      .listarItems()
+      .then((items) => {
+        if (cancelado) return;
+        setProductos(items.filter((item) => item.tipo !== "MATERIAL"));
+        setMateriales(items.filter((item) => item.tipo === "MATERIAL"));
+      })
+      .catch((error) => {
+        if (cancelado) return;
+        mostrarAviso(error?.message ?? "No se pudo cargar el inventario.", {
+          tono: "peligro",
+        });
+      })
+      .finally(() => {
+        if (!cancelado) setCargando(false);
+      });
+
+    return () => {
+      cancelado = true;
+    };
+  }, [mostrarAviso]);
 
   /* ── Pestaña activa ── */
   const [pestana, setPestana] = useState("PRODUCTO"); // "PRODUCTO" | "MATERIAL"
@@ -167,7 +195,9 @@ export function useInventario() {
       );
 
       setterDe(actualizado.tipo)((prev) =>
-        prev.map((item) => (item.id === actualizado.id ? actualizado : item))
+        prev.map((item) =>
+          Number(item.id) === Number(actualizado.id) ? actualizado : item
+        )
       );
 
       mostrarAviso(`"${actualizado.descripcion}" se actualizó correctamente.`, {
@@ -186,14 +216,21 @@ export function useInventario() {
    * @param {number} id
    */
   async function eliminarItem(id) {
+    const objetivo =
+      itemSeleccionado ??
+      todosLosItems.find((item) => Number(item.id) === Number(id));
+
     try {
       const eliminado = await inventarioService.eliminarItem(id);
+      const tipoObjetivo = eliminado?.tipo ?? objetivo?.tipo ?? pestana;
+      const descripcionObjetivo =
+        eliminado?.descripcion ?? objetivo?.descripcion ?? "El ítem";
 
-      setterDe(eliminado.tipo)((prev) =>
-        prev.filter((item) => item.id !== eliminado.id)
+      setterDe(tipoObjetivo)((prev) =>
+        prev.filter((item) => Number(item.id) !== Number(id))
       );
 
-      mostrarAviso(`"${eliminado.descripcion}" se eliminó del inventario.`, {
+      mostrarAviso(`"${descripcionObjetivo}" se eliminó del inventario.`, {
         tono: "exito",
       });
       cerrarModal();
@@ -208,9 +245,9 @@ export function useInventario() {
    * Ajusta el stock de un ítem (suma o resta).
    * @param {number} id
    * @param {number} delta  — positivo = entrada, negativo = salida
-   * @param {string} motivo — motivo del movimiento (opcional)
+   * @param {string} motivo — motivo del movimiento
    */
-  async function ajustarStock(id, delta, motivo = "Ajuste manual") {
+  async function ajustarStock(id, delta, motivo) {
     try {
       const actualizado = await inventarioService.ajustarStock(
         id,
@@ -219,7 +256,9 @@ export function useInventario() {
       );
 
       setterDe(actualizado.tipo)((prev) =>
-        prev.map((item) => (item.id === actualizado.id ? actualizado : item))
+        prev.map((item) =>
+          Number(item.id) === Number(actualizado.id) ? actualizado : item
+        )
       );
 
       mostrarAviso(
@@ -238,6 +277,7 @@ export function useInventario() {
 
   return {
     /* datos */
+    cargando,
     itemsBase,
     todosLosItems,
     itemsFiltrados,

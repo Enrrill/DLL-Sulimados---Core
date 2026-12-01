@@ -387,7 +387,7 @@ export function ModalProducto({
           />
 
           <p className="self-end pb-2 text-xs leading-4 text-texto-secundario">
-            El precio se usa para calcular el valor total del inventario.
+            Precio unitario de referencia en USD.
           </p>
         </div>
       </form>
