@@ -28,7 +28,6 @@ urlpatterns = [
         name="token_blacklist",
     ),
     # Core API
-    path("api/v1/core/", include("backend.apps.core.urls")),
     # Apps de negocio
     path("api/v1/catalog/", include("backend.apps.catalog.urls")),
     path("api/v1/inventory/", include("backend.apps.inventory.urls")),
@@ -40,6 +39,11 @@ urlpatterns = [
     path("api/v1/documents/", include("backend.apps.documents.urls")),
     path("api/v1/reports/", include("backend.apps.reports.urls")),
     path("api/v1/audit/", include("backend.apps.audit.urls")),
+    path("api/v1/auth/token/logout/",
+        TokenBlacklistView.as_view(),
+        name = "token_blacklist",
+        ),
+    path("api/v1/core/", include("backend.apps.core.urls")),
 ]
 
 if settings.DEBUG:

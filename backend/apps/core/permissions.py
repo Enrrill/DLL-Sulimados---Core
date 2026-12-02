@@ -1,6 +1,7 @@
-"""Permisos reutilizables para control de acceso por rol."""
+"""Permisos reutilizables para el núcleo y control de acceso por rol."""
 
 from rest_framework import permissions
+from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 from backend.apps.core.choices import RolUsuario
 
@@ -33,8 +34,38 @@ class EsAdministrador(TieneRol):
     roles = (RolUsuario.ADMINISTRADOR,)
 
 
+class SoloAdministrador(EsAdministrador):
+    """Permite el acceso únicamente a usuarios administradores activos."""
+
+
 class EsAdministradorOGerente(TieneRol):
     roles = (
         RolUsuario.ADMINISTRADOR,
         RolUsuario.GERENTE,
     )
+
+
+class AccesoLocal(BasePermission):
+    """Restringe la lectura de locales al alcance asignado al usuario."""
+
+    def has_permission(self, request, view):
+        if not UsuarioActivo().has_permission(request, view):
+            return False
+        if request.method in SAFE_METHODS:
+            return True
+        return EsAdministrador().has_permission(request, view)
+
+    def has_object_permission(self, request, view, obj):
+        if not UsuarioActivo().has_permission(request, view):
+            return False
+
+        user = request.user
+
+        if request.method not in SAFE_METHODS:
+            return EsAdministrador().has_permission(request, view)
+
+        return (
+            user.rol == RolUsuario.ADMINISTRADOR
+            or user.es_global
+            or user.local_id == obj.pk
+        )
