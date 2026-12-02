@@ -129,7 +129,7 @@ backend/apps/inventory/
   - [x] `GET /api/v1/inventory/movimientos/` — historial filtrable por fecha, tipo y local.
 - [x] Endpoints de **solo lectura de `catalog`** (SAFE_METHODS) para las vistas del RF-17:
   - [x] `GET /api/v1/catalog/{productos,variantes,materiales,categorias,subcategorias,unidades-medida,tallas,servicios}/`
-- [ ] **Hito 2:** registrar en `urls.py` (Router DRF) los viewsets de Gaby, Luis y Pablo, conectar el gancho `entrada_a_stock` → `valorizacion.actualizar_costo_promedio(...)` y correr la suite completa.
+- [x] **Hito 2:** registrar en `urls.py` (Router DRF) los viewsets de Gaby, Luis y Pablo, conectar el gancho `entrada_a_stock` → `valorizacion.actualizar_costo_promedio(...)` y correr la suite completa.
 
 #### 🌱 Tests (`tests/test_stock.py`, `tests/test_catalogo.py`) — ✅ 30 tests
 - [x] Scope por usuario: operario de L01 no ve stock de L02; `es_global` ve consolidado.

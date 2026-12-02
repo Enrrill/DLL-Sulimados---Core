@@ -79,9 +79,10 @@ stateDiagram-v2
 
 ## Calidad y pruebas
 
-- **139 tests** en `backend/apps/inventory/tests/`: `test_modelos` (7), `test_stock` (24), `test_catalogo` (6), `test_lote` (22), `test_transferencia` (58), `test_valorizacion` (22).
+- **139 tests** en `backend/apps/inventory/tests/`: `test_modelos` (7), `test_stock` (24), `test_catalogo` (6), `test_lote` (22), `test_transferencia` (58), `test_valorizacion` (22). Suite completa del repositorio: **197 tests en verde**.
 - `python manage.py check` y `flake8 backend/ manage.py` en verde.
 - Los tests corren contra PostgreSQL local con `DATABASE_URL=` vacío; SQLite no sirve porque las migraciones ejecutan `CREATE SCHEMA`.
+- **Fix de integración (Hito 2):** el correlativo de guías es por local (RF-54) pero `codigo_guia` tiene unicidad global, así que dos locales emitían `TRA-2026-000001` y chocaban. El código ahora incorpora el local de origen: `TRA-L01-2026-000001`.
 
 ## Distribución del trabajo
 
