@@ -243,11 +243,16 @@ def crear_guia(*, local_origen, local_destino, lineas, usuario=None):
         )
     if not lineas:
         raise ValueError("La guía debe incluir al menos una línea.")
-    codigo_guia = ContadorCorrelativo.obtener_siguiente(
+    correlativo = ContadorCorrelativo.obtener_siguiente(
         TipoComprobante.PLANILLA_TRANSFERENCIA,
         local_origen,
         prefijo="TRA",
     )
+    # El correlativo es por local (RF-54) pero codigo_guia tiene
+    # unicidad global: se inserta el código del origen para que dos
+    # locales no emitan el mismo número (p. ej. TRA-L01-2026-000001).
+    _, resto = correlativo.split("-", 1)
+    codigo_guia = f"TRA-{local_origen.codigo}-{resto}"
     guia = GuiaTransferencia.objects.create(
         codigo_guia=codigo_guia,
         local_origen=local_origen,

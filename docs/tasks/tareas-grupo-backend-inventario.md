@@ -129,7 +129,7 @@ backend/apps/inventory/
   - [x] `GET /api/v1/inventory/movimientos/` — historial filtrable por fecha, tipo y local.
 - [x] Endpoints de **solo lectura de `catalog`** (SAFE_METHODS) para las vistas del RF-17:
   - [x] `GET /api/v1/catalog/{productos,variantes,materiales,categorias,subcategorias,unidades-medida,tallas,servicios}/`
-- [ ] **Hito 2:** registrar en `urls.py` (Router DRF) los viewsets de Gaby, Luis y Pablo, conectar el gancho `entrada_a_stock` → `valorizacion.actualizar_costo_promedio(...)` y correr la suite completa.
+- [x] **Hito 2:** registrar en `urls.py` (Router DRF) los viewsets de Gaby, Luis y Pablo, conectar el gancho `entrada_a_stock` → `valorizacion.actualizar_costo_promedio(...)` y correr la suite completa.
 
 #### 🌱 Tests (`tests/test_stock.py`, `tests/test_catalogo.py`) — ✅ 30 tests
 - [x] Scope por usuario: operario de L01 no ve stock de L02; `es_global` ve consolidado.
@@ -179,24 +179,24 @@ backend/apps/inventory/
 **Archivos:** `services/transferencia.py`, `serializers/transferencia.py`, `views_transferencia.py`, `tests/test_transferencia.py`
 
 #### 📝 Tareas de Servicios y Endpoints
-- [ ] `crear_guia(usuario, local_origen, local_destino, lineas)` → estado `BORRADOR`, código de seguimiento único (`codigo_guia`).
-- [ ] `despachar(guia)` → `EN_TRANSITO`: genera **salidas** en el local origen vía `salida_de_stock()` (fachada de Enrrill); referencia = código de guía en cada movimiento.
-- [ ] `recibir(guia, cantidades_verificadas)` → `RECIBIDA`: genera **entradas** en el local destino; para materiales continuos **crea el lote nuevo** en destino vía `crear_lote()` (fachada de Gaby); admite recepción parcial.
-- [ ] `rechazar(guia, motivo)` → `RECHAZADA`: reversa de las salidas y retorno del stock al origen.
-- [ ] Validación de roles y scope: solo el local origen despacha, solo el destino recibe; `es_global` opera ambos (RF-16).
-- [ ] Endpoints:
-  - [ ] `GET/POST /api/v1/inventory/guias-transferencia/` — filtros por estado, local origen/destino, rango de fechas.
-  - [ ] `GET /api/v1/inventory/guias-transferencia/{id}/`
-  - [ ] `GET /api/v1/inventory/guias-transferencia/{id}/lineas/`
-  - [ ] `POST /api/v1/inventory/guias-transferencia/{id}/despachar/`
-  - [ ] `POST /api/v1/inventory/guias-transferencia/{id}/recibir/`
-  - [ ] `POST /api/v1/inventory/guias-transferencia/{id}/rechazar/`
+- [x] `crear_guia(usuario, local_origen, local_destino, lineas)` → estado `BORRADOR`, código de seguimiento único (`codigo_guia`).
+- [x] `despachar(guia)` → `EN_TRANSITO`: genera **salidas** en el local origen vía `salida_de_stock()` (fachada de Enrrill); referencia = código de guía en cada movimiento.
+- [x] `recibir(guia, cantidades_verificadas)` → `RECIBIDA`: genera **entradas** en el local destino; para materiales continuos **crea el lote nuevo** en destino vía `crear_lote()` (fachada de Gaby); admite recepción parcial.
+- [x] `rechazar(guia, motivo)` → `RECHAZADA`: reversa de las salidas y retorno del stock al origen.
+- [x] Validación de roles y scope: solo el local origen despacha, solo el destino recibe; `es_global` opera ambos (RF-16).
+- [x] Endpoints:
+  - [x] `GET/POST /api/v1/inventory/guias-transferencia/` — filtros por estado, local origen/destino, rango de fechas.
+  - [x] `GET /api/v1/inventory/guias-transferencia/{id}/`
+  - [x] `GET /api/v1/inventory/guias-transferencia/{id}/lineas/` — *implementado como líneas anidadas en el detalle `{id}/` (vía `lineas` en el serializer).*
+  - [x] `POST /api/v1/inventory/guias-transferencia/{id}/despachar/`
+  - [x] `POST /api/v1/inventory/guias-transferencia/{id}/recibir/`
+  - [x] `POST /api/v1/inventory/guias-transferencia/{id}/rechazar/`
 
-#### 🌱 Tests (`tests/test_transferencia.py`)
-- [ ] Ciclo completo `BORRADOR → EN_TRANSITO → RECIBIDA` afectando stock en **ambos** lados.
-- [ ] Rechazo revierte las salidas del origen.
-- [ ] El local destino no puede despachar (y viceversa) salvo `es_global`.
-- [ ] Recepción de material continuo crea el lote en el destino.
+#### 🌱 Tests (`tests/test_transferencia.py`) — ✅ 58 tests
+- [x] Ciclo completo `BORRADOR → EN_TRANSITO → RECIBIDA` afectando stock en **ambos** lados.
+- [x] Rechazo revierte las salidas del origen.
+- [x] El local destino no puede despachar (y viceversa) salvo `es_global`.
+- [x] Recepción de material continuo crea el lote en el destino.
 
 ---
 

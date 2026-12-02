@@ -544,6 +544,8 @@ class RechazarServiceTest(BaseTransferenciaTest):
     def test_rechazar_lote_en_transito_revierte_lote(self):
         """El revertir de un lote usa entrada_lote (no salida_de_stock)."""
         guia = self.despachar(lineas=[self.linea_lote()])
+        # El despacho real ya registró su salida vía consumir_lote.
+        movs_despacho = MovimientoStock.objects.count()
         with mock.patch(LOTE_ENTRADA) as entrada:
             services.rechazar(
                 guia, motivo="Sin cupo", usuario=self.operario_l1
@@ -553,7 +555,10 @@ class RechazarServiceTest(BaseTransferenciaTest):
         self.assertEqual(
             entrada.call_args.kwargs["cantidad"], Decimal("20.0000")
         )
-        self.assertEqual(MovimientoStock.objects.count(), 0)
+        # El revertir no agrega movimientos: entrada_lote está mockeado.
+        self.assertEqual(
+            MovimientoStock.objects.count(), movs_despacho
+        )
 
     def test_rechazar_sin_motivo(self):
         """El motivo del rechazo es obligatorio."""
@@ -786,7 +791,11 @@ class TransferenciaApiTest(BaseTransferenciaTest):
         )
         self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
         guia.refresh_from_db()
-        self.assertEqual(guia.lineas.get().cantidad, Decimal("35.0000"))
+        # La línea vieja queda inactiva (soft delete) y la nueva activa.
+        self.assertEqual(
+            guia.lineas.filter(activo=True).get().cantidad,
+            Decimal("35.0000"),
+        )
 
     def test_editar_no_borrador_api(self):
         """PATCH sobre una guía despachada responde 400."""
