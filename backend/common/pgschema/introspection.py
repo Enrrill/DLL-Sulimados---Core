@@ -5,8 +5,8 @@ from django.db.backends.postgresql.introspection import (
     DatabaseIntrospection as PostgreSQLDatabaseIntrospection,
     FieldInfo,
     TableInfo,
-    psycopg_version,
 )
+from django.db.backends.postgresql.base import psycopg_version
 from django.db.models import Index
 
 # Filtro de esquemas del catálogo que no pertenecen a la base de datos de la
