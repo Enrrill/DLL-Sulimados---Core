@@ -26,6 +26,7 @@ from .stock import consolidado_global, listar_stock, obtener_stock
 from .transferencia import (
     crear_guia,
     despachar,
+    editar_guia,
     listar_guias,
     recibir,
     rechazar,
@@ -56,6 +57,7 @@ __all__ = [
     # transferencia.py (Luis)
     "crear_guia",
     "despachar",
+    "editar_guia",
     "listar_guias",
     "recibir",
     "rechazar",

@@ -11,6 +11,9 @@ from backend.apps.inventory.views_stock import (
     MovimientoStockViewSet,
     StockViewSet,
 )
+from backend.apps.inventory.views_transferencia import (
+    GuiaTransferenciaViewSet,
+)
 
 router = DefaultRouter()
 router.register(r"stocks", StockViewSet, basename="inventory-stock")
@@ -19,7 +22,12 @@ router.register(
     MovimientoStockViewSet,
     basename="inventory-movimiento",
 )
-# Hito 2: lotes (Gaby), guias-transferencia (Luis),
+router.register(
+    r"guias-transferencia",
+    GuiaTransferenciaViewSet,
+    basename="inventory-guia-transferencia",
+)
+# Hito 2: lotes (Gaby),
 # niveles-minimos y valorizacion (Pablo).
 
 urlpatterns = router.urls
