@@ -166,6 +166,30 @@ class StockScopeServiceTest(BaseInventarioTest):
         with self.assertRaises(PermissionDenied):
             services.consolidado_global(self.operario_l1)
 
+    def test_listar_stock_ignora_inactivos(self):
+        """El borrado lógico excluye el saldo del listado."""
+        self.stock_mat_l1.activo = False
+        self.stock_mat_l1.save(update_fields=["activo", "actualizado_en"])
+        stocks = services.listar_stock(self.operario_l1)
+        self.assertEqual(list(stocks), [self.stock_var_l1])
+
+    def test_listar_stock_ignora_item_inactivo(self):
+        """Un material desactivado no expone su saldo."""
+        self.material.activo = False
+        self.material.save(update_fields=["activo", "actualizado_en"])
+        stocks = services.listar_stock(self.gerente_global)
+        self.assertEqual(
+            {s.id for s in stocks}, {self.stock_var_l1.id, self.stock_var_l2.id}
+        )
+
+    def test_consolidado_ignora_inactivos(self):
+        """El consolidado no suma saldos con borrado lógico."""
+        self.stock_mat_l2.activo = False
+        self.stock_mat_l2.save(update_fields=["activo", "actualizado_en"])
+        filas = services.consolidado_global(self.gerente_global)
+        material = next(f for f in filas if f["tipo"] == "material")
+        self.assertEqual(material["cantidad_total"], Decimal("10.0000"))
+
     def test_obtener_stock_ajeno_denegado(self):
         """Detalle de stock de otro local deniega el acceso."""
         with self.assertRaises(PermissionDenied):
@@ -219,6 +243,20 @@ class MovimientosStockServiceTest(BaseInventarioTest):
         )
         mov = MovimientoStock.objects.get(referencia="OP-7")
         self.assertEqual(mov.tipo, TipoMovimiento.SALIDA)
+        self.assertEqual(mov.material, self.material)
+        self.assertIsNone(mov.variante)
+
+    def test_movimiento_variante_guarda_item(self):
+        """La salida de una variante registra su FK de trazabilidad."""
+        services.salida_de_stock(
+            self.local_l1,
+            Decimal("2"),
+            variante=self.variante,
+            referencia="OP-VAR",
+        )
+        mov = MovimientoStock.objects.get(referencia="OP-VAR")
+        self.assertEqual(mov.variante, self.variante)
+        self.assertIsNone(mov.material)
 
 
 class StockApiTest(BaseInventarioTest):
@@ -325,3 +363,20 @@ class StockApiTest(BaseInventarioTest):
         datos = respuesta.json()
         self.assertEqual(datos["tipo_item"], "material")
         self.assertEqual(datos["item_codigo"], "TIN-001")
+
+    def test_movimiento_api_expone_item(self):
+        """El historial resuelve el ítem del movimiento."""
+        services.entrada_a_stock(
+            self.local_l1,
+            Decimal("1"),
+            material=self.material,
+            referencia="MOV-ITEM",
+        )
+        self.client.force_authenticate(user=self.operario_l1)
+        respuesta = self.client.get("/api/v1/inventory/movimientos/")
+        self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
+        mov = respuesta.json()["results"][0]
+        self.assertEqual(mov["tipo_item"], "material")
+        self.assertEqual(mov["item_codigo"], "TIN-001")
+        self.assertEqual(mov["material"], self.material.id)
+        self.assertIsNone(mov["variante"])

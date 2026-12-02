@@ -126,6 +126,13 @@ class DesperdicioLoteSerializer(serializers.Serializer):
     """Datos para consolidar el desperdicio de un lote (RF-20)."""
 
     motivo = serializers.CharField(max_length=1000, allow_blank=False)
+    cantidad = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=4,
+        min_value=Decimal("0.0001"),
+        required=False,
+        allow_null=True,
+    )
 
 
 class CambiarEstadoLoteSerializer(serializers.Serializer):

@@ -58,11 +58,14 @@ class StockSerializer(serializers.ModelSerializer):
 
 
 class MovimientoStockSerializer(serializers.ModelSerializer):
-    """Representación de un movimiento de stock con su local."""
+    """Representación de un movimiento de stock con su ítem y local."""
 
     local_codigo = serializers.CharField(
         source="local.codigo", read_only=True
     )
+    tipo_item = serializers.SerializerMethodField()
+    item_codigo = serializers.SerializerMethodField()
+    item_nombre = serializers.SerializerMethodField()
 
     class Meta:
         model = MovimientoStock
@@ -71,8 +74,37 @@ class MovimientoStockSerializer(serializers.ModelSerializer):
             "tipo",
             "local",
             "local_codigo",
+            "tipo_item",
+            "material",
+            "variante",
+            "item_codigo",
+            "item_nombre",
             "cantidad",
             "referencia",
             "creado_en",
         ]
         read_only_fields = fields
+
+    def get_tipo_item(self, obj):
+        """Devuelve ``material``, ``producto`` o None (legado)."""
+        if obj.material_id:
+            return "material"
+        if obj.variante_id:
+            return "producto"
+        return None
+
+    def get_item_codigo(self, obj):
+        """Código del ítem movido, o cadena vacía en movimientos legados."""
+        if obj.material_id:
+            return obj.material.codigo
+        if obj.variante_id:
+            return obj.variante.sku
+        return ""
+
+    def get_item_nombre(self, obj):
+        """Nombre del ítem movido, o cadena vacía en movimientos legados."""
+        if obj.material_id:
+            return obj.material.nombre
+        if obj.variante_id:
+            return obj.variante.producto.nombre
+        return ""

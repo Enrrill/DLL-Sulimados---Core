@@ -37,11 +37,16 @@ def _obtener_o_crear_stock(local, *, material=None, variante=None):
         ("material", material) if material is not None
         else ("variante", variante)
     )
-    stock, _ = Stock.objects.get_or_create(local=local, **{campo: valor})
+    stock, _ = Stock.objects.select_for_update().get_or_create(
+        local=local, **{campo: valor}
+    )
     return stock
 
 
-def registrar_movimiento(tipo, local, cantidad, referencia="", usuario=None):
+def registrar_movimiento(
+    tipo, local, cantidad, referencia="", usuario=None, *,
+    material=None, variante=None,
+):
     """Crea el registro de movimiento de stock de un local.
 
     Recibe:
@@ -50,6 +55,8 @@ def registrar_movimiento(tipo, local, cantidad, referencia="", usuario=None):
         cantidad: cantidad positiva movida.
         referencia: documento u operación que originó el movimiento.
         usuario: reservado para la bitácora (Hito 2).
+        material o variante: ítem movido; ambos nulos en movimientos
+            históricos previos a la migración de trazabilidad.
 
     Retorna:
         El ``MovimientoStock`` creado.
@@ -60,6 +67,8 @@ def registrar_movimiento(tipo, local, cantidad, referencia="", usuario=None):
     return MovimientoStock.objects.create(
         tipo=tipo,
         local=local,
+        material=material,
+        variante=variante,
         cantidad=cantidad,
         referencia=referencia,
     )
@@ -98,7 +107,8 @@ def entrada_a_stock(
     stock.cantidad_disponible += cantidad
     stock.save()
     registrar_movimiento(
-        TipoMovimiento.ENTRADA, local, cantidad, referencia, usuario
+        TipoMovimiento.ENTRADA, local, cantidad, referencia, usuario,
+        material=material, variante=variante,
     )
     if costo_unitario is not None and material is not None:
         from backend.apps.inventory.services import actualizar_costo_promedio
@@ -128,7 +138,7 @@ def salida_de_stock(
         usuario: reservado para la bitácora (Hito 2).
 
     Retorna:
-        El ``Stock`` actualizado.
+        El ``MovimientoStock`` registrado.
 
     Lanza:
         ValueError si el saldo disponible es insuficiente.
@@ -145,7 +155,7 @@ def salida_de_stock(
         )
     stock.cantidad_disponible -= cantidad
     stock.save()
-    registrar_movimiento(
-        TipoMovimiento.SALIDA, local, cantidad, referencia, usuario
+    return registrar_movimiento(
+        TipoMovimiento.SALIDA, local, cantidad, referencia, usuario,
+        material=material, variante=variante,
     )
-    return stock

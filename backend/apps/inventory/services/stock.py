@@ -56,7 +56,10 @@ def listar_stock(
             f"Use uno de {TIPOS_ITEM}."
         )
     qs = Stock.objects.filter(
-        local__in=_locales_visibles(usuario, local)
+        local__in=_locales_visibles(usuario, local), activo=True
+    ).filter(
+        Q(material__activo=True)
+        | Q(variante__activo=True, variante__producto__activo=True)
     ).select_related(
         "local", "material", "variante", "variante__producto"
     )
@@ -86,7 +89,7 @@ def obtener_stock(usuario, stock_id) -> Stock:
     """
     stock = Stock.objects.select_related(
         "local", "material", "variante", "variante__producto"
-    ).get(pk=stock_id)
+    ).get(pk=stock_id, activo=True)
     if not acceso_local_permitido(usuario, stock.local):
         raise PermissionDenied(
             f"Sin acceso al stock del local {stock.local.codigo}."
@@ -112,7 +115,13 @@ def consolidado_global(usuario):
             "El consolidado global requiere alcance global (RF-16)."
         )
     filas = (
-        Stock.objects.filter(local__in=locales_operables(usuario))
+        Stock.objects.filter(
+            local__in=locales_operables(usuario), activo=True
+        )
+        .filter(
+            Q(material__activo=True)
+            | Q(variante__activo=True, variante__producto__activo=True)
+        )
         .values(
             "material_id",
             "variante_id",

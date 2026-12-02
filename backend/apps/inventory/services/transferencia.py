@@ -15,12 +15,14 @@ from decimal import Decimal, InvalidOperation
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Prefetch, Q, QuerySet
+from django.utils import timezone
 
 from backend.apps.core.choices import TipoComprobante
 from backend.apps.core.models import ContadorCorrelativo
 from backend.apps.inventory.choices import (
     EstadoGuiaTransferencia,
     EstadoLineaGuia,
+    EstadoLote,
 )
 from backend.apps.inventory.models import (
     GuiaTransferencia,
@@ -106,7 +108,9 @@ def _saldo_disponible(local, *, material=None, variante=None):
     """
     campo = "material" if material is not None else "variante"
     valor = material if material is not None else variante
-    stock = Stock.objects.filter(local=local, **{campo: valor}).first()
+    stock = Stock.objects.filter(
+        local=local, activo=True, **{campo: valor}
+    ).first()
     return stock.cantidad_disponible if stock is not None else Decimal("0")
 
 
@@ -149,7 +153,8 @@ def listar_guias(
     operables = locales_operables(usuario)
     queryset = (
         GuiaTransferencia.objects.filter(
-            Q(local_origen__in=operables) | Q(local_destino__in=operables)
+            Q(local_origen__in=operables) | Q(local_destino__in=operables),
+            activo=True,
         )
         .select_related("local_origen", "local_destino")
         .prefetch_related(
@@ -324,28 +329,88 @@ def editar_guia(guia, *, lineas, usuario=None):
 
 
 def _validar_saldos(guia, lineas):
-    """Comprueba que el origen cubra todas las líneas antes de despachar."""
+    """Comprueba que el origen cubra todas las líneas antes de despachar.
+
+    Agrega la demanda por ítem (material o variante) y por lote para
+    detectar líneas duplicadas que, individualmente, caben en el saldo
+    pero en conjunto lo exceden.
+    """
+    demanda_items = {}
+    etiquetas = {}
+    demanda_lotes = {}
     for linea in lineas:
         if linea.lote_id:
             material = linea.lote.material
-            disponible = _saldo_disponible(
-                guia.local_origen, material=material
-            )
-            etiqueta = material.codigo
+            clave = ("material", material.id)
+            etiquetas[clave] = material.codigo
+            if material.es_continuo:
+                demanda_lotes[linea.lote_id] = (
+                    demanda_lotes.get(linea.lote_id, Decimal("0"))
+                    + linea.cantidad
+                )
         else:
-            disponible = _saldo_disponible(
-                guia.local_origen, variante=linea.variante
+            clave = ("variante", linea.variante_id)
+            etiquetas[clave] = linea.variante.sku
+        demanda_items[clave] = (
+            demanda_items.get(clave, Decimal("0")) + linea.cantidad
+        )
+
+    for lote_id, requerido in demanda_lotes.items():
+        lote = next(
+            linea.lote for linea in lineas if linea.lote_id == lote_id
+        )
+        disponible = lote.longitud_actual or Decimal("0")
+        if disponible < requerido:
+            raise ValueError(
+                f"Saldo insuficiente del lote {lote.numero_lote}: "
+                f"disponible={disponible}, requerido={requerido}."
             )
-            etiqueta = linea.variante.sku
-        if disponible < linea.cantidad:
+
+    for clave, requerido in demanda_items.items():
+        tipo, item_id = clave
+        filtro = (
+            {"material_id": item_id} if tipo == "material"
+            else {"variante_id": item_id}
+        )
+        stock = Stock.objects.filter(
+            local=guia.local_origen, activo=True, **filtro
+        ).first()
+        disponible = (
+            stock.cantidad_disponible if stock is not None else Decimal("0")
+        )
+        if disponible < requerido:
             raise ValueError(
                 f"Saldo insuficiente en {guia.local_origen.codigo} de "
-                f"{etiqueta}: disponible={disponible}, "
-                f"requerido={linea.cantidad}."
+                f"{etiquetas[clave]}: disponible={disponible}, "
+                f"requerido={requerido}."
             )
 
 
-@transaction.atomic
+def _marcar_lotes_vencidos(lineas):
+    """Marca los lotes vencidos fuera de la transacción de despacho.
+
+    El marcado debe persistir aunque el despacho aborte, por eso se
+    ejecuta antes de abrir el ``atomic`` principal.
+    """
+    hoy = timezone.localdate()
+    vencidos = []
+    for linea in lineas:
+        lote = linea.lote
+        if (
+            lote is not None
+            and lote.fecha_vencimiento
+            and lote.fecha_vencimiento < hoy
+        ):
+            lote.estado = EstadoLote.VENCIDO
+            lote.save(update_fields=["estado", "actualizado_en"])
+            vencidos.append(lote.numero_lote)
+    if vencidos:
+        raise ValueError(
+            "Los siguientes lotes están vencidos y quedaron marcados "
+            f"como descartables: {', '.join(vencidos)}."
+        )
+
+
 def despachar(guia, *, usuario=None):
     """Despacha la guía: pasa a EN_TRANSITO y genera las salidas en el
     local origen (RF-21, Flujo 4 pasos 2-3).
@@ -358,9 +423,13 @@ def despachar(guia, *, usuario=None):
         La ``GuiaTransferencia`` actualizada a EN_TRANSITO.
 
     Lanza:
-        ValueError si la guía no está en BORRADOR, no tiene líneas o el
-            saldo del origen es insuficiente.
+        ValueError si la guía no está en BORRADOR, no tiene líneas, el
+            saldo del origen es insuficiente o algún lote está vencido.
         PermissionDenied si el usuario no opera el local de origen.
+
+    Nota:
+        Los lotes vencidos se marcan antes de abrir la transacción para
+        que el estado ``VENCIDO`` persista aunque el despacho aborte.
     """
     if guia.estado != EstadoGuiaTransferencia.BORRADOR:
         raise ValueError(
@@ -371,29 +440,42 @@ def despachar(guia, *, usuario=None):
     lineas = _lineas_visibles(guia)
     if not lineas:
         raise ValueError("La guía no tiene líneas para despachar.")
-    _validar_saldos(guia, lineas)
-    for linea in lineas:
-        if linea.lote_id:
-            # Opción A: consumir_lote() es quien mueve el lote y el saldo;
-            # no se llama además salida_de_stock() para no descontar dos veces.
-            servicio_lote.consumir_lote(
-                linea.lote,
-                cantidad=linea.cantidad,
-                usuario=usuario,
-                referencia=guia.codigo_guia,
+    _marcar_lotes_vencidos(lineas)
+    guia_original = guia
+
+    with transaction.atomic():
+        guia = GuiaTransferencia.objects.select_for_update().get(pk=guia.pk)
+        if guia.estado != EstadoGuiaTransferencia.BORRADOR:
+            raise ValueError(
+                f"Una guía en estado {guia.get_estado_display()} "
+                "no puede despacharse."
             )
-        else:
-            salida_de_stock(
-                guia.local_origen,
-                linea.cantidad,
-                variante=linea.variante,
-                referencia=guia.codigo_guia,
-                usuario=usuario,
-            )
-        linea.estado = EstadoLineaGuia.DESPACHADA
-        linea.save(update_fields=["estado", "actualizado_en"])
-    guia.estado = EstadoGuiaTransferencia.EN_TRANSITO
-    guia.save(update_fields=["estado", "actualizado_en"])
+        lineas = _lineas_visibles(guia)
+        _validar_saldos(guia, lineas)
+        for linea in lineas:
+            if linea.lote_id:
+                # Opción A: consumir_lote() es quien mueve el lote y el
+                # saldo; no se llama además salida_de_stock() para no
+                # descontar dos veces.
+                servicio_lote.consumir_lote(
+                    linea.lote,
+                    cantidad=linea.cantidad,
+                    usuario=usuario,
+                    referencia=guia.codigo_guia,
+                )
+            else:
+                salida_de_stock(
+                    guia.local_origen,
+                    linea.cantidad,
+                    variante=linea.variante,
+                    referencia=guia.codigo_guia,
+                    usuario=usuario,
+                )
+            linea.estado = EstadoLineaGuia.DESPACHADA
+            linea.save(update_fields=["estado", "actualizado_en"])
+        guia.estado = EstadoGuiaTransferencia.EN_TRANSITO
+        guia.save(update_fields=["estado", "actualizado_en"])
+    guia_original.estado = guia.estado
     return guia
 
 
@@ -421,6 +503,8 @@ def recibir(guia, *, cantidades=None, usuario=None):
         vuelve al origen por la misma fachada inversa
         (``entrada_a_stock`` / ``entrada_lote``).
     """
+    guia_original = guia
+    guia = GuiaTransferencia.objects.select_for_update().get(pk=guia.pk)
     if guia.estado != EstadoGuiaTransferencia.EN_TRANSITO:
         raise ValueError(
             f"Una guía en estado {guia.get_estado_display()} "
@@ -435,6 +519,7 @@ def recibir(guia, *, cantidades=None, usuario=None):
         _recibir_linea(guia, linea, indice, cantidades.get(linea.id), usuario)
     guia.estado = EstadoGuiaTransferencia.RECIBIDA
     guia.save(update_fields=["estado", "actualizado_en"])
+    guia_original.estado = guia.estado
     return guia
 
 
@@ -475,6 +560,7 @@ def _recibir_linea(guia, linea, indice, cantidad_pedida, usuario):
                 cantidad=enviada - recibida,
                 referencia=guia.codigo_guia,
                 origen="TRANSFERENCIA",
+                afectar_longitud_inicial=False,
                 usuario=usuario,
             )
     else:
@@ -499,9 +585,11 @@ def _recibir_linea(guia, linea, indice, cantidad_pedida, usuario):
         if recibida == enviada
         else EstadoLineaGuia.DESVIADA
     )
-    if linea.estado != nuevo_estado:
-        linea.estado = nuevo_estado
-        linea.save(update_fields=["estado", "actualizado_en"])
+    linea.cantidad_recibida = recibida
+    linea.estado = nuevo_estado
+    linea.save(
+        update_fields=["estado", "cantidad_recibida", "actualizado_en"]
+    )
     return nuevo_estado
 
 
@@ -533,6 +621,16 @@ def rechazar(guia, *, motivo, usuario=None):
     motivo = (motivo or "").strip()
     if not motivo:
         raise ValueError("El motivo del rechazo es obligatorio.")
+    guia_original = guia
+    guia = GuiaTransferencia.objects.select_for_update().get(pk=guia.pk)
+    if guia.estado not in (
+        EstadoGuiaTransferencia.BORRADOR,
+        EstadoGuiaTransferencia.EN_TRANSITO,
+    ):
+        raise ValueError(
+            f"Una guía en estado {guia.get_estado_display()} "
+            "no puede rechazarse."
+        )
     _exigir_alcance_sobre_guia(usuario, guia, "rechazar")
     if guia.estado == EstadoGuiaTransferencia.EN_TRANSITO:
         for linea in _lineas_visibles(guia):
@@ -544,6 +642,7 @@ def rechazar(guia, *, motivo, usuario=None):
                     cantidad=linea.cantidad,
                     referencia=guia.codigo_guia,
                     origen="TRANSFERENCIA",
+                    afectar_longitud_inicial=False,
                     usuario=usuario,
                 )
             else:
@@ -557,5 +656,10 @@ def rechazar(guia, *, motivo, usuario=None):
             linea.estado = EstadoLineaGuia.DESVIADA
             linea.save(update_fields=["estado", "actualizado_en"])
     guia.estado = EstadoGuiaTransferencia.RECHAZADA
-    guia.save(update_fields=["estado", "actualizado_en"])
+    guia.motivo_rechazo = motivo
+    guia.save(
+        update_fields=["estado", "motivo_rechazo", "actualizado_en"]
+    )
+    guia_original.estado = guia.estado
+    guia_original.motivo_rechazo = guia.motivo_rechazo
     return guia

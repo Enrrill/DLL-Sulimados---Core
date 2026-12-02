@@ -193,6 +193,17 @@ class ValorizacionActualTest(BaseValorizacionTest):
             Decimal("40.00"),
         )
 
+    def test_valorizacion_ignora_stock_inactivo(self):
+        """Un saldo con borrado lógico no se valoriza."""
+        stock = Stock.objects.get(
+            local=self.local_l1, material=self.material
+        )
+        stock.activo = False
+        stock.save(update_fields=["activo", "actualizado_en"])
+        self.assertEqual(
+            services.valorizacion_actual(local=self.local_l1), Decimal("0.00")
+        )
+
     def test_endpoint_valorizacion_scope_local(self):
         """El gerente de L01 solo ve la valorización de su local."""
         respuesta = self.llamar(
@@ -263,6 +274,21 @@ class AlertasNivelMinimoTest(BaseValorizacionTest):
         self.assertEqual(
             services.verificar_niveles_minimos(local=self.local_l1), []
         )
+
+    def test_alerta_producto_ignora_variante_inactiva(self):
+        """El mínimo de producto no suma variantes con borrado lógico."""
+        stock = Stock.objects.get(
+            local=self.local_l1, variante=self.variante_m
+        )
+        stock.activo = False
+        stock.save(update_fields=["activo", "actualizado_en"])
+        NivelMinimo.objects.create(
+            local=self.local_l1, producto=self.producto,
+            cantidad_minima_alerta=Decimal("3"),
+        )
+        alertas = services.verificar_niveles_minimos(local=self.local_l1)
+        self.assertEqual(len(alertas), 1)
+        self.assertEqual(alertas[0]["cantidad_disponible"], Decimal("2"))
 
     def test_minimo_global_solo_sin_filtro_de_local(self):
         """El mínimo global del material se evalúa contra el total."""

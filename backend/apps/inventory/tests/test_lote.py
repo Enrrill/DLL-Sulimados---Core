@@ -204,6 +204,70 @@ class ConsumoLoteServiceTest(BaseLoteTest):
 class DesperdicioYEstadosServiceTest(BaseLoteTest):
     """Desperdicio consolidado y estados híbridos (RF-20, RF-22)."""
 
+    def test_entrada_lote_reversion_no_infla_longitud_inicial(self):
+        """Revertir una salida no debe inflar la longitud inicial."""
+        lote = self.crear_lote(codigo="ROL-960", cantidad="100")
+        services.consumir_lote(
+            lote, cantidad=Decimal("20"), usuario=self.admin
+        )
+        lote.refresh_from_db()
+        services.entrada_lote(
+            lote,
+            cantidad=Decimal("20"),
+            origen="TRANSFERENCIA",
+            afectar_longitud_inicial=False,
+            usuario=self.admin,
+        )
+        lote.refresh_from_db()
+        self.assertEqual(lote.longitud_inicial, Decimal("100"))
+        self.assertEqual(lote.longitud_actual, Decimal("100"))
+
+    def test_desperdicio_descuenta_stock_continuo(self):
+        """El desperdicio continuo descuenta todo el saldo remanente."""
+        lote = self.crear_lote(codigo="ROL-910", cantidad="100")
+        services.marcar_desperdicio(
+            lote, motivo="sobrante bajo el mínimo", usuario=self.admin
+        )
+        lote.refresh_from_db()
+        self.assertEqual(lote.longitud_actual, Decimal("0"))
+        stock = Stock.objects.get(
+            local=self.local_l1, material=self.material_continuo
+        )
+        self.assertEqual(stock.cantidad_disponible, Decimal("0"))
+        mov = MovimientoStock.objects.get(
+            tipo=TipoMovimiento.SALIDA,
+            referencia__startswith="DESPERDICIO",
+        )
+        self.assertEqual(mov.cantidad, Decimal("100"))
+        self.assertEqual(mov.material, self.material_continuo)
+
+    def test_desperdicio_contable_requiere_cantidad(self):
+        """Un material no continuo exige la cantidad a descartar."""
+        lote = self.crear_lote(
+            codigo="INS-910",
+            material=self.material_contable,
+            cantidad="50",
+        )
+        with self.assertRaises(ValueError):
+            services.marcar_desperdicio(
+                lote, motivo="dañado", usuario=self.admin
+            )
+        lote.refresh_from_db()
+        self.assertEqual(lote.estado, EstadoLote.DISPONIBLE)
+
+        services.marcar_desperdicio(
+            lote,
+            motivo="dañado",
+            cantidad=Decimal("10"),
+            usuario=self.admin,
+        )
+        lote.refresh_from_db()
+        self.assertEqual(lote.estado, EstadoLote.DESPERDICIO)
+        stock = Stock.objects.get(
+            local=self.local_l1, material=self.material_contable
+        )
+        self.assertEqual(stock.cantidad_disponible, Decimal("40"))
+
     def test_desperdicio_conserva_estado_y_motivo(self):
         """Marcar desperdicio consolida el estado y registra el motivo."""
         lote = self.crear_lote(codigo="ROL-800", cantidad="100")
@@ -336,3 +400,10 @@ class ListarLotesServiceTest(BaseLoteTest):
         """El filtro vencido devuelve solo lotes con fecha pasada."""
         lotes = services.listar_lotes(self.admin, vencimiento="vencido")
         self.assertEqual(list(lotes), [self.lote_vencido])
+
+    def test_listar_lotes_ignora_inactivos(self):
+        """El borrado lógico excluye el lote del listado."""
+        self.lote_l1.activo = False
+        self.lote_l1.save(update_fields=["activo", "actualizado_en"])
+        lotes = services.listar_lotes(self.admin)
+        self.assertNotIn(self.lote_l1, lotes)
