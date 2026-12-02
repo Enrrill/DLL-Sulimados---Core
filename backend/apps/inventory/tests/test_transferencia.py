@@ -343,6 +343,19 @@ class DespacharServiceTest(BaseTransferenciaTest):
             self.stock_mat_l1.cantidad_disponible, Decimal("100.0000")
         )
 
+    def test_despachar_lote_contable_descuenta_stock(self):
+        """Un lote no continuo despacha contra el stock del material."""
+        guia = self.crear_guia(lineas=[self.linea_lote()])
+        services.despachar(guia, usuario=self.operario_l1)
+        self.stock_mat_l1.refresh_from_db()
+        self.assertEqual(
+            self.stock_mat_l1.cantidad_disponible, Decimal("80.0000")
+        )
+        mov = MovimientoStock.objects.get(
+            referencia=guia.codigo_guia, tipo=TipoMovimiento.SALIDA
+        )
+        self.assertEqual(mov.material, self.material)
+
     def test_despachar_lote_vencido_marca_y_aborta(self):
         """El lote vencido queda descartable aunque el despacho aborte."""
         ayer = timezone.localdate() - timedelta(days=1)
