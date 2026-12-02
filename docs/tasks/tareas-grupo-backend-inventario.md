@@ -205,25 +205,25 @@ backend/apps/inventory/
 **Rama:** `feature/api-inventory-valorizacion-pablo`
 **Archivos:** `services/valorizacion.py`, `serializers/valorizacion.py`, `views_valorizacion.py`, `tests/test_valorizacion.py`
 
-#### 📝 Tareas de Servicios y Endpoints
-- [ ] **RF-23 — Valorización por promedio ponderado (FIFO-consistente):**
-  - [ ] `actualizar_costo_promedio(material, local, cantidad_entrante, costo_unitario)` — hook llamado desde `entrada_a_stock()` (firma definida en Hito 0); recalcula `Lote.costo_unitario` y el costo del inventario del material.
-  - [ ] `valorizacion_actual(material=None, local=None)` — costo total de inventario por material/local, base para costos de producción y precios.
-- [ ] **RF-24 — Niveles mínimos y alertas:**
-  - [ ] `verificar_niveles_minimos(local=None)` — compara `Stock` contra `NivelMinimo` y contra `Material.stock_minimo_global`; devuelve alertas de reposición por local.
-  - [ ] CRUD de `NivelMinimo` con validación de scope local.
-- [ ] Exponer ambas funciones por la fachada `inventory.services.*` (producción y compras las consumirán después).
-- [ ] Endpoints:
-  - [ ] `GET/POST /api/v1/inventory/niveles-minimos/` — filtros por local y material.
-  - [ ] `PATCH/DELETE /api/v1/inventory/niveles-minimos/{id}/`
-  - [ ] `GET /api/v1/inventory/alertas-stock/` — materiales y variantes bajo mínimo por local.
-  - [ ] `GET /api/v1/inventory/valorizacion/` — costo promedio y total por material/local.
+#### 📝 Tareas de Servicios y Endpoints — ✅ completado
+- [x] **RF-23 — Valorización por promedio ponderado (FIFO-consistente):**
+  - [x] `actualizar_costo_promedio(material, local, cantidad_entrante, costo_unitario)` — recalcula el promedio ponderado y lo guarda en el `costo_unitario` de los lotes activos del material en el local (en USD; VES se convierte con la tasa vigente). Se invoca **después** de sumar la entrada al stock, como ya hace `lote.py`.
+  - [x] `valorizacion_actual(material=None, local=None)` — costo total de inventario por material/local, base para costos de producción y precios.
+- [x] **RF-24 — Niveles mínimos y alertas:**
+  - [x] `verificar_niveles_minimos(local=None)` — compara `Stock` contra `NivelMinimo` (los niveles por producto suman sus variantes) y, sin filtro de local, el total contra `Material.stock_minimo_global`.
+  - [x] CRUD de `NivelMinimo` con validación de scope local (`crear_nivel_minimo`, `actualizar_nivel_minimo`, `eliminar_nivel_minimo` con baja lógica).
+- [x] Exponer ambas funciones por la fachada `inventory.services.*` (ya exportadas desde el Hito 0).
+- [x] Endpoints (viewsets en `views_valorizacion.py`; su registro en `urls.py` queda para el Hito 2):
+  - [x] `GET/POST /api/v1/inventory/niveles-minimos/` — filtros por local y material. → `NivelMinimoViewSet`
+  - [x] `PATCH/DELETE /api/v1/inventory/niveles-minimos/{id}/`
+  - [x] `GET /api/v1/inventory/alertas-stock/` — materiales y productos bajo mínimo por local. → `AlertaStockViewSet`
+  - [x] `GET /api/v1/inventory/valorizacion/` — costo promedio y total por material/local. → `ValorizacionViewSet`
 
-#### 🌱 Tests (`tests/test_valorizacion.py`)
-- [ ] Entradas escalonadas a distintos costos producen el promedio ponderado correcto.
-- [ ] `valorizacion_actual` consolida por material y por local.
-- [ ] Stock bajo `NivelMinimo` genera alerta; por encima, no.
-- [ ] Usuario de L01 no administra niveles mínimos de L02.
+#### 🌱 Tests (`tests/test_valorizacion.py`) — ✅ 22 tests
+- [x] Entradas escalonadas a distintos costos producen el promedio ponderado correcto.
+- [x] `valorizacion_actual` consolida por material y por local.
+- [x] Stock bajo `NivelMinimo` genera alerta; por encima, no.
+- [x] Usuario de L01 no administra niveles mínimos de L02.
 
 ---
 
