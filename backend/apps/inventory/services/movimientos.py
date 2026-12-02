@@ -68,7 +68,7 @@ def registrar_movimiento(tipo, local, cantidad, referencia="", usuario=None):
 @transaction.atomic
 def entrada_a_stock(
     local, cantidad, *, material=None, variante=None,
-    referencia="", usuario=None,
+    referencia="", usuario=None, costo_unitario=None, moneda="USD",
 ):
     """Suma cantidad al saldo de un ítem en un local y registra ENTRADA.
 
@@ -78,13 +78,18 @@ def entrada_a_stock(
         material o variante: ítem exactamente uno de los dos (XOR).
         referencia: documento que originó la entrada.
         usuario: reservado para la bitácora (Hito 2).
+        costo_unitario: opcional; costo por unidad de la entrada.
+            Si se entrega (y hay ``material``), dispara el gancho RF-23
+            ``valorizacion.actualizar_costo_promedio(...)``.
+        moneda: ``USD`` o ``VES`` del ``costo_unitario``.
 
     Retorna:
         El ``Stock`` actualizado.
 
-    Nota (Hito 2): aquí se invocará
-    ``valorizacion.actualizar_costo_promedio(...)`` para entradas de
-    material con costo.
+    Nota (Hito 2): el gancho de valorización se dispara únicamente
+    cuando se pasa ``costo_unitario``. ``services/lote.py`` (Gaby)
+    valúa por su propio camino tras llamar esta función, por lo que no
+    pasa costo aquí y no se duplica el cómputo.
     """
     stock = _obtener_o_crear_stock(
         local, material=material, variante=variante
@@ -95,6 +100,16 @@ def entrada_a_stock(
     registrar_movimiento(
         TipoMovimiento.ENTRADA, local, cantidad, referencia, usuario
     )
+    if costo_unitario is not None and material is not None:
+        from backend.apps.inventory.services import actualizar_costo_promedio
+
+        actualizar_costo_promedio(
+            material=material,
+            local=local,
+            cantidad_entrante=cantidad,
+            costo_unitario=costo_unitario,
+            moneda=moneda,
+        )
     return stock
 
 
