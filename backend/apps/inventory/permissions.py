@@ -29,6 +29,7 @@ class PermisoInventario:
     TRANSFERENCIA_CREAR = "inventory.transferencia.crear"
     TRANSFERENCIA_DESPACHAR = "inventory.transferencia.despachar"
     TRANSFERENCIA_RECIBIR = "inventory.transferencia.recibir"
+    TRANSFERENCIA_RECHAZAR = "inventory.transferencia.rechazar"
     NIVEL_MINIMO_ADMIN = "inventory.nivel_minimo.administrar"
     VALORIZACION_VER = "inventory.valorizacion.ver"
     CATALOGO_LECTURA = "catalog.solo_lectura"
@@ -55,6 +56,7 @@ _PERMISOS_OPERARIO = frozenset(
         PermisoInventario.TRANSFERENCIA_CREAR,
         PermisoInventario.TRANSFERENCIA_DESPACHAR,
         PermisoInventario.TRANSFERENCIA_RECIBIR,
+        PermisoInventario.TRANSFERENCIA_RECHAZAR,
         PermisoInventario.CATALOGO_LECTURA,
     }
 )
