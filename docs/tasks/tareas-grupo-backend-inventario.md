@@ -144,30 +144,32 @@ backend/apps/inventory/
 **Rama:** `feature/api-inventory-lotes-gaby`
 **Archivos:** `services/lote.py`, `serializers/lote.py`, `views_lote.py`, `tests/test_lote.py`
 
-#### 📝 Tareas de Servicios y Endpoints
-- [ ] **RF-18 — Entradas con trazabilidad por lote:**
-  - [ ] `crear_lote(material, local, cantidad, costo_unitario, ...)` → crea `Lote` y su entrada vía `entrada_a_stock()` (fachada de Enrrill).
-  - [ ] `entrada_lote(lote, cantidad, longitud, origen)` — origenes: directa, compra, transferencia, devolución; registra `longitud_inicial`/`longitud_actual` para formatos continuos (rollo/vinil).
-- [ ] **RF-19 — Consumo por medición:**
-  - [ ] `consumir_lote(lote, cantidad, usuario, referencia)` — descuenta longitud en lotes continuos y unidades en lotes contables; valida cantidad suficiente; lote con `fecha_vencimiento` vencido no es consumible (estado descartable automático).
-  - [ ] Genera salida de stock y `MovimientoStock` vía fachada.
-- [ ] **RF-20 — Desperdicio:** `marcar_desperdicio(lote, motivo)` — sobrante por debajo del mínimo aprovechable consolida su estado.
-- [ ] **RF-22 — Estados híbridos por lote:** `cambiar_estado_lote(lote, estado)` con los valores de `choices.py` (consignado, en tránsito, reservado para orden, dañado, vencido).
-- [ ] **Gancho RF-23:** al entrada de material llamar `valorizacion.actualizar_costo_promedio(...)` vía fachada (firma definida en Hito 0).
-- [ ] Endpoints:
-  - [ ] `GET/POST /api/v1/inventory/lotes/` — filtros por local, material, estado, vencimiento.
-  - [ ] `GET /api/v1/inventory/lotes/{id}/`
-  - [ ] `POST /api/v1/inventory/lotes/{id}/entrada/`
-  - [ ] `POST /api/v1/inventory/lotes/{id}/consumo/`
-  - [ ] `POST /api/v1/inventory/lotes/{id}/marcar-desperdicio/`
-  - [ ] `PATCH /api/v1/inventory/lotes/{id}/estado/`
+#### 📝 Tareas de Servicios y Endpoints — ✅ completado (`2498bbb`, `3baf396`)
+> **Nota de revisión:** `estado` y `motivo_desperdicio` en `Lote` (+ `EstadoLote` en `choices.py` y migración `0004`) son trabajo de **Grupo de Base de Datos** (dueña de `inventory`), aprobado como divergencia a la regla de "modelos cerrados". El gancho a `valorizacion.actualizar_costo_promedio(...)` está conectado con tolerancia al stub de Pablo (se omite con `NotImplementedError` hasta el Hito 2).
+- [x] **RF-18 — Entradas con trazabilidad por lote:**
+  - [x] `crear_lote(material, local, cantidad, costo_unitario, ...)` → crea `Lote` y su entrada vía `entrada_a_stock()` (fachada de Enrrill).
+  - [x] `entrada_lote(lote, cantidad, longitud, origen)` — origenes: directa, compra, transferencia, devolución; registra `longitud_inicial`/`longitud_actual` para formatos continuos (rollo/vinil).
+- [x] **RF-19 — Consumo por medición:**
+  - [x] `consumir_lote(lote, cantidad, usuario, referencia)` — descuenta longitud en lotes continuos y unidades en lotes contables; valida cantidad suficiente; lote con `fecha_vencimiento` vencido no es consumible (estado descartable automático).
+  - [x] Genera salida de stock y `MovimientoStock` vía fachada.
+- [x] **RF-20 — Desperdicio:** `marcar_desperdicio(lote, motivo)` — sobrante por debajo del mínimo aprovechable consolida su estado.
+- [x] **RF-22 — Estados híbridos por lote:** `cambiar_estado_lote(lote, estado)` con los valores de `choices.py` (consignado, en tránsito, reservado para orden, dañado, vencido).
+- [x] **Gancho RF-23:** al entrada de material llamar `valorizacion.actualizar_costo_promedio(...)` vía fachada (firma definida en Hito 0).
+- [x] Endpoints (`views_lote.py`; el registro en `urls.py` es del Hito 2 — Enrrill):
+  - [x] `GET/POST /api/v1/inventory/lotes/` — filtros por local, material, estado, vencimiento.
+  - [x] `GET /api/v1/inventory/lotes/{id}/`
+  - [x] `POST /api/v1/inventory/lotes/{id}/entrada/`
+  - [x] `POST /api/v1/inventory/lotes/{id}/consumo/`
+  - [x] `POST /api/v1/inventory/lotes/{id}/marcar-desperdicio/`
+  - [x] `PATCH /api/v1/inventory/lotes/{id}/estado/`
 
-#### 🌱 Tests (`tests/test_lote.py`)
-- [ ] Consumo en lote continuo descuenta `longitud_actual`; en lote contable descuenta unidades.
-- [ ] Consumo mayor a la cantidad disponible → error.
-- [ ] Lote vencido no permite consumo y queda marcado descartable.
-- [ ] Desperdicio consolida el estado y registra el motivo.
-- [ ] Entrada de material alimenta la valorización (mock del gancho).
+#### 🌱 Tests (`tests/test_lote.py`) — ✅ 22 tests (`5cdfa2c`)
+- [x] Consumo en lote continuo descuenta `longitud_actual`; en lote contable descuenta unidades.
+- [x] Consumo mayor a la cantidad disponible → error.
+- [x] Lote vencido no permite consumo y queda marcado descartable.
+- [x] Desperdicio consolida el estado y registra el motivo.
+- [x] Entrada de material alimenta la valorización (mock del gancho).
+- [x] Alcance multi-local, filtros de estado/vencimiento y desperdicio irreversible.
 
 ---
 
