@@ -5,6 +5,8 @@ import {
   actualizarEstadoPedidoApi,
   actualizarEtapaProduccionApi,
 } from "../api/pedidosApi";
+import ModelPedidoForm from "../components/model_pedido_form";
+import DocumentoImprimibleView from "./documento_imprimible_view";
 
 const COLUMNAS_KANBAN = [
   { id: "cotizado", titulo: "Cotizado" },
@@ -72,24 +74,14 @@ const PEDIDOS_INICIALES = [
   },
 ];
 
-/**
- * Vista principal de Pedidos Abiertos organizada como tablero Kanban
- * segun los estados oficiales del sistema de ventas.
- *
- * @param {Object} props - Propiedades del componente.
- * @param {number} [props.tasa_cambio=52.5] - Tasa del dia para conversion USD/Bs.
- * @returns {JSX.Element} Tablero Kanban interactivo con columnas y tarjetas.
- */
+const ORDEN_ETAPAS = ["diseno", "impresion", "planchado"];
+
 export function PedidosAbiertosPage({ tasa_cambio = 52.5 }) {
   const [pedidos, setPedidos] = useState(PEDIDOS_INICIALES);
-
-  /**
-   * Actualiza visualmente el estado de un pedido en el tablero local.
-   *
-   * @param {number|string} pedidoId - Identificador del pedido.
-   * @param {string} nuevoEstado - Siguiente estado oficial del pedido.
-   */
+  const [modalAbierto, setModalAbierto] = useState(false);
+  const [pedidoImprimir, setPedidoImprimir] = useState(null);
   const [busqueda, setBusqueda] = useState("");
+
   useEffect(() => {
     let activo = true;
     obtenerPedidosAbiertos().then((datos) => {
@@ -101,6 +93,7 @@ export function PedidosAbiertosPage({ tasa_cambio = 52.5 }) {
       activo = false;
     };
   }, []);
+
   const terminoBusqueda = busqueda.trim().toLowerCase();
   const pedidosFiltrados = pedidos.filter((pedido) => {
     if (!terminoBusqueda) return true;
@@ -113,6 +106,7 @@ export function PedidosAbiertosPage({ tasa_cambio = 52.5 }) {
       productosTexto.includes(terminoBusqueda)
     );
   });
+
   const handleCambiarEstado = (pedidoId, nuevoEstado) => {
     setPedidos((prevPedidos) =>
       prevPedidos.map((pedido) =>
@@ -121,13 +115,7 @@ export function PedidosAbiertosPage({ tasa_cambio = 52.5 }) {
     );
     actualizarEstadoPedidoApi(pedidoId, nuevoEstado);
   };
-  const ORDEN_ETAPAS = ["diseno", "impresion", "planchado"];
 
-  /**
-   * Avanza la etapa interna de produccion de un pedido en curso.
-   *
-   * @param {number|string} pedidoId - Identificador del pedido.
-   */
   const handleAvanzarEtapa = (pedidoId) => {
     let etapaAEnviar = null;
     setPedidos((prevPedidos) =>
@@ -136,13 +124,13 @@ export function PedidosAbiertosPage({ tasa_cambio = 52.5 }) {
         const indiceActual = ORDEN_ETAPAS.indexOf(pedido.etapa_produccion || "diseno");
         const siguienteEtapa =
           ORDEN_ETAPAS[Math.min(indiceActual + 1, ORDEN_ETAPAS.length - 1)];
-          etapaAEnviar = siguienteEtapa;
+        etapaAEnviar = siguienteEtapa;
         return { ...pedido, etapa_produccion: siguienteEtapa };
       })
     );
     if (etapaAEnviar) {
-  actualizarEtapaProduccionApi(pedidoId, etapaAEnviar);
-}
+      actualizarEtapaProduccionApi(pedidoId, etapaAEnviar);
+    }
   };
 
   return (
@@ -153,9 +141,19 @@ export function PedidosAbiertosPage({ tasa_cambio = 52.5 }) {
           <p className="text-sm text-gray-500">
             Seguimiento visual del flujo de produccion y entrega ({pedidos.length} pedidos)
           </p>
+        </div>
 
-          <div className="mb-5 flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-[220px] max-w-md">
+        <button
+          type="button"
+          onClick={() => setModalAbierto(true)}
+          className="rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white hover:bg-purple-700"
+        >
+          + Nuevo pedido
+        </button>
+      </header>
+
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <div className="relative min-w-[220px] max-w-md flex-1">
           <input
             type="text"
             value={busqueda}
@@ -164,19 +162,7 @@ export function PedidosAbiertosPage({ tasa_cambio = 52.5 }) {
             className="w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-800 shadow-xs placeholder:text-gray-400 focus:border-purple-500 focus:outline-none"
           />
         </div>
-        {busqueda && (
-          <button
-            type="button"
-            onClick={() => setBusqueda("")}
-            className="rounded-lg border border-gray-200 bg-gray-100 px-3 py-2 text-xs font-medium text-gray-700 transition hover:bg-gray-200"
-          >
-            Limpiar filtro
-          </button>
-        )}
       </div>
-
-        </div>
-      </header>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {COLUMNAS_KANBAN.map((columna) => {
@@ -215,6 +201,26 @@ export function PedidosAbiertosPage({ tasa_cambio = 52.5 }) {
           );
         })}
       </div>
+
+      {modalAbierto && (
+        <ModelPedidoForm
+          onClose={() => setModalAbierto(false)}
+          onGuardar={(nuevoPedido) => {
+            if (nuevoPedido) {
+              setPedidos((prev) => [nuevoPedido, ...prev]);
+            }
+            setModalAbierto(false);
+          }}
+          tasaCambio={tasa_cambio}
+        />
+      )}
+
+      {pedidoImprimir && (
+        <DocumentoImprimibleView
+          pedido={pedidoImprimir}
+          onClose={() => setPedidoImprimir(null)}
+        />
+      )}
     </section>
   );
 }
