@@ -24,43 +24,47 @@ from backend.apps.inventory.models import MovimientoStock, Stock
 class BaseInventarioTest(APITestCase):
     """Escenario base: 2 locales, 4 usuarios y stock en ambos."""
 
-    def setUp(self):
-        self.local_l1 = Local.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        """Locales y usuarios compartidos; evita hashear en cada test."""
+        cls.local_l1 = Local.objects.create(
             codigo="L01", nombre="Local Principal"
         )
-        self.local_l2 = Local.objects.create(
+        cls.local_l2 = Local.objects.create(
             codigo="L02", nombre="Local 2"
         )
-        self.admin = Usuario.objects.create_user(
+        cls.admin = Usuario.objects.create_user(
             nombre_usuario="admin_stock",
             correo="admin.stock@dll.test",
             password="x",
             rol=RolUsuario.ADMINISTRADOR,
             is_superuser=True,
         )
-        self.gerente_global = Usuario.objects.create_user(
+        cls.gerente_global = Usuario.objects.create_user(
             nombre_usuario="gerente_stock",
             correo="gerente.stock@dll.test",
             password="x",
             rol=RolUsuario.GERENTE,
-            local=self.local_l1,
+            local=cls.local_l1,
             es_global=True,
         )
-        self.operario_l1 = Usuario.objects.create_user(
+        cls.operario_l1 = Usuario.objects.create_user(
             nombre_usuario="operario_l1",
             correo="operario.l1@dll.test",
             password="x",
             rol=RolUsuario.OPERARIO,
-            local=self.local_l1,
+            local=cls.local_l1,
         )
-        self.vendedor_l1 = Usuario.objects.create_user(
+        cls.vendedor_l1 = Usuario.objects.create_user(
             nombre_usuario="vendedor_l1",
             correo="vendedor.l1@dll.test",
             password="x",
             rol=RolUsuario.VENDEDOR,
-            local=self.local_l1,
+            local=cls.local_l1,
         )
 
+    def setUp(self):
+        """Catálogo y saldos mutables por prueba."""
         self.categoria = Categoria.objects.create(
             nombre="Tintas", tipo=TipoCategoria.MATERIAL
         )

@@ -47,80 +47,88 @@ LOTE_ENTRADA = "backend.apps.inventory.services.lote.entrada_lote"
 class BaseTransferenciaTest(APITestCase):
     """Escenario base: 3 locales, 6 usuarios, stock y un lote."""
 
-    def setUp(self):
-        self.local_l1 = Local.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        """Datos compartidos e inmutables: locales, usuarios y catálogo.
+
+        Se crean una vez por clase para no hashear contraseñas en cada
+        test. El estado mutable (stock y lote) vive en ``setUp``.
+        """
+        cls.local_l1 = Local.objects.create(
             codigo="L01", nombre="Local Principal"
         )
-        self.local_l2 = Local.objects.create(
+        cls.local_l2 = Local.objects.create(
             codigo="L02", nombre="Local 2"
         )
-        self.local_l3 = Local.objects.create(
+        cls.local_l3 = Local.objects.create(
             codigo="L03", nombre="Local 3"
         )
 
-        self.admin = Usuario.objects.create_user(
+        cls.admin = Usuario.objects.create_user(
             nombre_usuario="admin_tra",
             correo="admin.tra@dll.test",
             password="x",
             rol=RolUsuario.ADMINISTRADOR,
             is_superuser=True,
         )
-        self.gerente_global = Usuario.objects.create_user(
+        cls.gerente_global = Usuario.objects.create_user(
             nombre_usuario="gerente_tra",
             correo="gerente.tra@dll.test",
             password="x",
             rol=RolUsuario.GERENTE,
-            local=self.local_l1,
+            local=cls.local_l1,
             es_global=True,
         )
-        self.operario_l1 = Usuario.objects.create_user(
+        cls.operario_l1 = Usuario.objects.create_user(
             nombre_usuario="operario_l1_tra",
             correo="operario.l1.tra@dll.test",
             password="x",
             rol=RolUsuario.OPERARIO,
-            local=self.local_l1,
+            local=cls.local_l1,
         )
-        self.operario_l2 = Usuario.objects.create_user(
+        cls.operario_l2 = Usuario.objects.create_user(
             nombre_usuario="operario_l2_tra",
             correo="operario.l2.tra@dll.test",
             password="x",
             rol=RolUsuario.OPERARIO,
-            local=self.local_l2,
+            local=cls.local_l2,
         )
-        self.operario_l3 = Usuario.objects.create_user(
+        cls.operario_l3 = Usuario.objects.create_user(
             nombre_usuario="operario_l3_tra",
             correo="operario.l3.tra@dll.test",
             password="x",
             rol=RolUsuario.OPERARIO,
-            local=self.local_l3,
+            local=cls.local_l3,
         )
-        self.vendedor_l1 = Usuario.objects.create_user(
+        cls.vendedor_l1 = Usuario.objects.create_user(
             nombre_usuario="vendedor_l1_tra",
             correo="vendedor.l1.tra@dll.test",
             password="x",
             rol=RolUsuario.VENDEDOR,
-            local=self.local_l1,
+            local=cls.local_l1,
         )
 
-        self.categoria = Categoria.objects.create(
+        cls.categoria = Categoria.objects.create(
             nombre="Vinilos", tipo=TipoCategoria.MATERIAL
         )
-        self.unidad = UnidadMedida.objects.create(
+        cls.unidad = UnidadMedida.objects.create(
             codigo="m", nombre="Metros"
         )
-        self.material = Material.objects.create(
+        cls.material = Material.objects.create(
             codigo="VIN-001",
             nombre="Vinil Blanco",
-            categoria=self.categoria,
-            unidad_medida=self.unidad,
+            categoria=cls.categoria,
+            unidad_medida=cls.unidad,
         )
-        self.producto = Producto.objects.create(
+        cls.producto = Producto.objects.create(
             codigo="PRO-001", nombre="Taza Blanca 11oz"
         )
-        self.variante = VarianteProducto.objects.create(
-            producto=self.producto, sku="TAZ-11OZ-BLA"
+        cls.variante = VarianteProducto.objects.create(
+            producto=cls.producto, sku="TAZ-11OZ-BLA"
         )
 
+    def setUp(self):
+        """Estado mutable por prueba: saldos del origen/destino y lote."""
         self.stock_mat_l1 = Stock.objects.create(
             local=self.local_l1,
             material=self.material,

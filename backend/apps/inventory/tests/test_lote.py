@@ -20,46 +20,48 @@ from backend.apps.inventory.models import MovimientoStock, Stock
 class BaseLoteTest(APITestCase):
     """Escenario base: 2 locales, usuarios, material continuo y contable."""
 
-    def setUp(self):
-        self.local_l1 = Local.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        """Locales, usuarios y catálogo compartidos e inmutables."""
+        cls.local_l1 = Local.objects.create(
             codigo="L01", nombre="Local Principal"
         )
-        self.local_l2 = Local.objects.create(
+        cls.local_l2 = Local.objects.create(
             codigo="L02", nombre="Local 2"
         )
-        self.admin = Usuario.objects.create_user(
+        cls.admin = Usuario.objects.create_user(
             nombre_usuario="admin_lote",
             correo="admin.lote@dll.test",
             password="x",
             rol=RolUsuario.ADMINISTRADOR,
             is_superuser=True,
         )
-        self.operario_l1 = Usuario.objects.create_user(
+        cls.operario_l1 = Usuario.objects.create_user(
             nombre_usuario="operario_lote_l1",
             correo="operario.lote@dll.test",
             password="x",
             rol=RolUsuario.OPERARIO,
-            local=self.local_l1,
+            local=cls.local_l1,
         )
 
-        self.categoria = Categoria.objects.create(
+        cls.categoria = Categoria.objects.create(
             nombre="Telas", tipo=TipoCategoria.MATERIAL
         )
-        self.unidad = UnidadMedida.objects.create(
+        cls.unidad = UnidadMedida.objects.create(
             codigo="m", nombre="Metros"
         )
-        self.material_continuo = Material.objects.create(
+        cls.material_continuo = Material.objects.create(
             codigo="TEL-001",
             nombre="Tela Blanca",
-            categoria=self.categoria,
-            unidad_medida=self.unidad,
+            categoria=cls.categoria,
+            unidad_medida=cls.unidad,
             es_continuo=True,
         )
-        self.material_contable = Material.objects.create(
+        cls.material_contable = Material.objects.create(
             codigo="INS-001",
             nombre="Insomismo",
-            categoria=self.categoria,
-            unidad_medida=self.unidad,
+            categoria=cls.categoria,
+            unidad_medida=cls.unidad,
             es_continuo=False,
         )
 

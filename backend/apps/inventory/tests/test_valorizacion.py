@@ -33,30 +33,35 @@ from backend.apps.inventory.views_valorizacion import (
 class BaseValorizacionTest(APITestCase):
     """Escenario base: 2 locales, usuarios por rol, un material y un producto."""
 
-    def setUp(self):
-        self.local_l1 = Local.objects.create(codigo="L01", nombre="Local 1")
-        self.local_l2 = Local.objects.create(codigo="L02", nombre="Local 2")
-        self.admin = Usuario.objects.create_user(
+    @classmethod
+    def setUpTestData(cls):
+        """Locales y usuarios compartidos; evita hashear en cada test."""
+        cls.local_l1 = Local.objects.create(codigo="L01", nombre="Local 1")
+        cls.local_l2 = Local.objects.create(codigo="L02", nombre="Local 2")
+        cls.admin = Usuario.objects.create_user(
             nombre_usuario="admin_val",
             correo="admin.val@dll.test",
             password="x",
             rol=RolUsuario.ADMINISTRADOR,
             is_superuser=True,
         )
-        self.gerente_l1 = Usuario.objects.create_user(
+        cls.gerente_l1 = Usuario.objects.create_user(
             nombre_usuario="gerente_l1",
             correo="gerente.l1@dll.test",
             password="x",
             rol=RolUsuario.GERENTE,
-            local=self.local_l1,
+            local=cls.local_l1,
         )
-        self.vendedor_l1 = Usuario.objects.create_user(
+        cls.vendedor_l1 = Usuario.objects.create_user(
             nombre_usuario="vendedor_val",
             correo="vendedor.val@dll.test",
             password="x",
             rol=RolUsuario.VENDEDOR,
-            local=self.local_l1,
+            local=cls.local_l1,
         )
+
+    def setUp(self):
+        """Catálogo mutable por prueba y utilidades de la vista."""
         categoria = Categoria.objects.create(
             nombre="Telas", tipo=TipoCategoria.MATERIAL
         )
