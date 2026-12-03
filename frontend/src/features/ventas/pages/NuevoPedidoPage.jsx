@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import ModalPedidoForm from "../components/model_pedido_form";
 import DocumentoImprimibleView from "./documento_imprimible_view";
 
 export function NuevoPedidoPage() {
+  const { state } = useLocation();
+  const pedidoAEditar = state?.pedido || null;
+
   const [pedidoGuardado, setPedidoGuardado] = useState(null);
   const [formularioActivo, setFormularioActivo] = useState(true);
   const contenedorRef = useRef(null);
@@ -59,7 +62,6 @@ export function NuevoPedidoPage() {
   return (
     <section className="space-y-6 rounded-[var(--radius-tarjeta)] border border-dashed border-borde p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        
         <div className="flex items-center gap-4">
           {pedidoGuardado && (
             <button
@@ -85,7 +87,7 @@ export function NuevoPedidoPage() {
             is_open={true}
             on_close={handleReiniciarFormulario}
             on_save={handleGuardarPedido}
-            pedido_inicial={pedidoGuardado}
+            pedido_inicial={pedidoGuardado || pedidoAEditar}
           />
         )}
       </div>

@@ -20,6 +20,7 @@ export function AppRouter() {
           <Route path="pedidos-abiertos" element={<PedidosAbiertosPage />} />
           <Route path="listado" element={<VentasListadoPage />} />
           <Route path="nuevo" element={<NuevoPedidoPage />} />
+          <Route path="editar/:id" element={<NuevoPedidoPage />} />
         </Route>
       </Route>
 
