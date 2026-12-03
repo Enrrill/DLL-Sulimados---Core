@@ -113,8 +113,10 @@ class MovimientoStockViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         """Movimientos de los locales operables por el usuario."""
         return MovimientoStock.objects.filter(
-            local__in=locales_operables(self.request.user)
-        ).select_related("local")
+            local__in=locales_operables(self.request.user), activo=True
+        ).select_related(
+            "local", "material", "variante", "variante__producto"
+        )
 
 
 class CatalogoLecturaViewSet(viewsets.ReadOnlyModelViewSet):
@@ -132,7 +134,7 @@ class CatalogoLecturaViewSet(viewsets.ReadOnlyModelViewSet):
 class CategoriaViewSet(CatalogoLecturaViewSet):
     """Categorías del catálogo (filtro por ``tipo``)."""
 
-    queryset = Categoria.objects.all()
+    queryset = Categoria.objects.filter(activo=True)
     serializer_class = CategoriaSerializer
     filterset_fields = ["tipo"]
     search_fields = ["nombre"]
@@ -141,7 +143,7 @@ class CategoriaViewSet(CatalogoLecturaViewSet):
 class SubcategoriaViewSet(CatalogoLecturaViewSet):
     """Subcategorías del catálogo (filtro por ``categoria``)."""
 
-    queryset = Subcategoria.objects.all()
+    queryset = Subcategoria.objects.filter(activo=True)
     serializer_class = SubcategoriaSerializer
     filterset_fields = ["categoria"]
     search_fields = ["nombre"]
@@ -150,7 +152,7 @@ class SubcategoriaViewSet(CatalogoLecturaViewSet):
 class UnidadMedidaViewSet(CatalogoLecturaViewSet):
     """Unidades de medida oficiales."""
 
-    queryset = UnidadMedida.objects.all()
+    queryset = UnidadMedida.objects.filter(activo=True)
     serializer_class = UnidadMedidaSerializer
     search_fields = ["codigo", "nombre"]
 
@@ -158,7 +160,7 @@ class UnidadMedidaViewSet(CatalogoLecturaViewSet):
 class TallaViewSet(CatalogoLecturaViewSet):
     """Tallas del catálogo."""
 
-    queryset = Talla.objects.all()
+    queryset = Talla.objects.filter(activo=True)
     serializer_class = TallaSerializer
     search_fields = ["codigo", "nombre"]
 
@@ -166,7 +168,7 @@ class TallaViewSet(CatalogoLecturaViewSet):
 class MaterialViewSet(CatalogoLecturaViewSet):
     """Materiales de catálogo (vista de materia prima, RF-17)."""
 
-    queryset = Material.objects.select_related(
+    queryset = Material.objects.filter(activo=True).select_related(
         "categoria", "unidad_medida"
     )
     serializer_class = MaterialSerializer
@@ -177,7 +179,9 @@ class MaterialViewSet(CatalogoLecturaViewSet):
 class ProductoViewSet(CatalogoLecturaViewSet):
     """Productos del catálogo (vista de productos, RF-17)."""
 
-    queryset = Producto.objects.select_related("subcategoria")
+    queryset = Producto.objects.filter(activo=True).select_related(
+        "subcategoria"
+    )
     serializer_class = ProductoSerializer
     filterset_fields = ["subcategoria", "tipo"]
     search_fields = ["codigo", "nombre"]
@@ -186,9 +190,9 @@ class ProductoViewSet(CatalogoLecturaViewSet):
 class VarianteProductoViewSet(CatalogoLecturaViewSet):
     """Variantes stockeables de producto."""
 
-    queryset = VarianteProducto.objects.select_related(
-        "producto", "talla"
-    )
+    queryset = VarianteProducto.objects.filter(
+        activo=True, producto__activo=True
+    ).select_related("producto", "talla")
     serializer_class = VarianteProductoSerializer
     filterset_fields = ["producto", "talla"]
     search_fields = ["sku", "codigo_barras", "color"]
@@ -197,6 +201,8 @@ class VarianteProductoViewSet(CatalogoLecturaViewSet):
 class ServicioViewSet(CatalogoLecturaViewSet):
     """Servicios del catálogo."""
 
-    queryset = Servicio.objects.select_related("unidad_medida")
+    queryset = Servicio.objects.filter(activo=True).select_related(
+        "unidad_medida"
+    )
     serializer_class = ServicioSerializer
     search_fields = ["nombre"]

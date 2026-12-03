@@ -17,8 +17,8 @@ Criterios de valorización (RF-23):
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.core.exceptions import PermissionDenied
-from django.db import transaction
-from django.db.models import QuerySet, Sum
+from django.db import IntegrityError, transaction
+from django.db.models import Q, QuerySet, Sum
 
 from backend.apps.inventory.choices import Moneda
 from backend.apps.inventory.models import Lote, NivelMinimo, Stock
@@ -99,7 +99,7 @@ def _costo_promedio_guardado(material, local):
 def _disponible(local, *, material=None, variante=None):
     """Cantidad disponible de un ítem en un local (0 si no hay saldo)."""
     stock = Stock.objects.filter(
-        local=local, material=material, variante=variante
+        local=local, material=material, variante=variante, activo=True
     ).first()
     return stock.cantidad_disponible if stock else _CERO
 
@@ -185,7 +185,10 @@ def detalle_valorizacion(*, material=None, local=None, locales=None):
         lotes activos se valoran con costo 0.
     """
     stocks = Stock.objects.filter(
-        material__isnull=False, activo=True
+        material__isnull=False,
+        activo=True,
+        material__activo=True,
+        local__activo=True,
     ).select_related("local", "material")
     if material is not None:
         stocks = stocks.filter(material=material)
@@ -255,7 +258,10 @@ def listar_niveles_minimos(
     if local is not None and not acceso_local_permitido(usuario, local):
         raise PermissionDenied("No tiene acceso a ese local.")
     niveles = NivelMinimo.objects.filter(
-        activo=True, local__in=locales_operables(usuario)
+        activo=True,
+        local__in=locales_operables(usuario),
+    ).filter(
+        Q(material__activo=True) | Q(producto__activo=True)
     ).select_related("local", "material", "producto")
     if local is not None:
         niveles = niveles.filter(local=local)
@@ -296,7 +302,7 @@ def crear_nivel_minimo(
     cantidad = _validar_nivel(
         usuario, local, material, producto, cantidad_minima_alerta
     )
-    existente = NivelMinimo.objects.filter(
+    existente = NivelMinimo.objects.select_for_update().filter(
         local=local, material=material, producto=producto
     ).first()
     if existente is not None:
@@ -306,12 +312,17 @@ def crear_nivel_minimo(
         existente.cantidad_minima_alerta = cantidad
         existente.save()
         return existente
-    return NivelMinimo.objects.create(
-        local=local,
-        material=material,
-        producto=producto,
-        cantidad_minima_alerta=cantidad,
-    )
+    try:
+        return NivelMinimo.objects.create(
+            local=local,
+            material=material,
+            producto=producto,
+            cantidad_minima_alerta=cantidad,
+        )
+    except IntegrityError as exc:
+        raise ValueError(
+            "Ya existe un nivel mínimo para ese ítem y local."
+        ) from exc
 
 
 def actualizar_nivel_minimo(
@@ -372,9 +383,9 @@ def verificar_niveles_minimos(*, local=None):
     """
     from backend.apps.catalog.models import Material
 
-    niveles = NivelMinimo.objects.filter(activo=True).select_related(
-        "local", "material", "producto"
-    )
+    niveles = NivelMinimo.objects.filter(activo=True).filter(
+        Q(material__activo=True) | Q(producto__activo=True)
+    ).select_related("local", "material", "producto")
     if local is not None:
         niveles = niveles.filter(local=local)
 
@@ -385,7 +396,10 @@ def verificar_niveles_minimos(*, local=None):
             tipo, item = "MATERIAL", nivel.material
         else:
             disponible = Stock.objects.filter(
-                local=nivel.local, variante__producto=nivel.producto
+                local=nivel.local,
+                variante__producto=nivel.producto,
+                activo=True,
+                variante__activo=True,
             ).aggregate(total=Sum("cantidad_disponible"))["total"] or _CERO
             tipo, item = "PRODUCTO", nivel.producto
         if disponible < nivel.cantidad_minima_alerta:
@@ -406,7 +420,9 @@ def verificar_niveles_minimos(*, local=None):
             activo=True, stock_minimo_global__isnull=False
         ).order_by("codigo")
         for material in materiales:
-            total = Stock.objects.filter(material=material).aggregate(
+            total = Stock.objects.filter(
+                material=material, activo=True
+            ).aggregate(
                 total=Sum("cantidad_disponible")
             )["total"] or _CERO
             if total < material.stock_minimo_global:

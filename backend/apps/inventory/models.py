@@ -206,6 +206,22 @@ class MovimientoStock(TimeStampedModel, ActivoMixin):
         related_name="movimientos_stock",
         verbose_name="local",
     )
+    material = models.ForeignKey(
+        "catalog.Material",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="movimientos_stock",
+        verbose_name="material",
+    )
+    variante = models.ForeignKey(
+        "catalog.VarianteProducto",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="movimientos_stock",
+        verbose_name="variante",
+    )
     cantidad = models.DecimalField(
         "cantidad",
         max_digits=12,
@@ -229,6 +245,14 @@ class MovimientoStock(TimeStampedModel, ActivoMixin):
                 fields=["local", "-creado_en"],
                 name="inventory_mov_loc_fecha_idx",
             ),
+            models.Index(
+                fields=["material", "-creado_en"],
+                name="inventory_mov_mat_fecha_idx",
+            ),
+            models.Index(
+                fields=["variante", "-creado_en"],
+                name="inventory_mov_var_fecha_idx",
+            ),
         ]
         constraints = [
             models.CheckConstraint(
@@ -238,6 +262,14 @@ class MovimientoStock(TimeStampedModel, ActivoMixin):
             models.CheckConstraint(
                 condition=models.Q(tipo__in=TipoMovimiento.values),
                 name="inventory_movimiento_tipo_ck",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(material__isnull=True, variante__isnull=True)
+                    | models.Q(material__isnull=False, variante__isnull=True)
+                    | models.Q(material__isnull=True, variante__isnull=False)
+                ),
+                name="inventory_movimiento_item_ck",
             ),
         ]
 
@@ -266,6 +298,12 @@ class GuiaTransferencia(TimeStampedModel, ActivoMixin):
         max_length=20,
         choices=EstadoGuiaTransferencia.choices,
         default=EstadoGuiaTransferencia.BORRADOR,
+    )
+    motivo_rechazo = models.CharField(
+        "motivo de rechazo",
+        max_length=255,
+        blank=True,
+        default="",
     )
 
     class Meta:
@@ -322,6 +360,13 @@ class LineaGuiaTransferencia(TimeStampedModel, ActivoMixin):
         max_digits=12,
         decimal_places=4,
     )
+    cantidad_recibida = models.DecimalField(
+        "cantidad recibida",
+        max_digits=12,
+        decimal_places=4,
+        null=True,
+        blank=True,
+    )
     unidad_medida = models.ForeignKey(
         "catalog.UnidadMedida",
         on_delete=models.PROTECT,
@@ -351,6 +396,13 @@ class LineaGuiaTransferencia(TimeStampedModel, ActivoMixin):
             models.CheckConstraint(
                 condition=models.Q(cantidad__gt=0),
                 name="inventory_linea_cantidad_ck",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(cantidad_recibida__isnull=True)
+                    | models.Q(cantidad_recibida__gte=0)
+                ),
+                name="inventory_linea_recibida_ck",
             ),
             models.CheckConstraint(
                 condition=models.Q(estado__in=EstadoLineaGuia.values),

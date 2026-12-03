@@ -4,10 +4,12 @@ Dominio de Luis. Cubre solicitud, edición, despacho, recepción, rechazo,
 alcance multi-local (RF-16) y los endpoints REST.
 """
 
+from datetime import timedelta
 from decimal import Decimal
 from unittest import mock
 
 from django.core.exceptions import PermissionDenied
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -25,6 +27,7 @@ from backend.apps.inventory import services
 from backend.apps.inventory.choices import (
     EstadoGuiaTransferencia,
     EstadoLineaGuia,
+    EstadoLote,
     TipoMovimiento,
 )
 from backend.apps.inventory.models import (
@@ -340,6 +343,68 @@ class DespacharServiceTest(BaseTransferenciaTest):
             self.stock_mat_l1.cantidad_disponible, Decimal("100.0000")
         )
 
+    def test_despachar_lote_contable_descuenta_stock(self):
+        """Un lote no continuo despacha contra el stock del material."""
+        guia = self.crear_guia(lineas=[self.linea_lote()])
+        services.despachar(guia, usuario=self.operario_l1)
+        self.stock_mat_l1.refresh_from_db()
+        self.assertEqual(
+            self.stock_mat_l1.cantidad_disponible, Decimal("80.0000")
+        )
+        mov = MovimientoStock.objects.get(
+            referencia=guia.codigo_guia, tipo=TipoMovimiento.SALIDA
+        )
+        self.assertEqual(mov.material, self.material)
+
+    def test_despachar_lote_vencido_marca_y_aborta(self):
+        """El lote vencido queda descartable aunque el despacho aborte."""
+        ayer = timezone.localdate() - timedelta(days=1)
+        lote_vencido = Lote.objects.create(
+            material=self.material,
+            local=self.local_l1,
+            numero_lote="ROLL-VENCIDO",
+            longitud_inicial=Decimal("100.0000"),
+            longitud_actual=Decimal("100.0000"),
+            costo_unitario=Decimal("12.50"),
+            fecha_vencimiento=ayer,
+        )
+        guia = self.crear_guia(
+            lineas=[{
+                "lote": lote_vencido,
+                "cantidad": "20.0000",
+                "unidad_medida": self.unidad,
+            }]
+        )
+        with self.assertRaises(ValueError):
+            services.despachar(guia, usuario=self.operario_l1)
+
+        lote_vencido.refresh_from_db()
+        self.assertEqual(lote_vencido.estado, EstadoLote.VENCIDO)
+        guia.refresh_from_db()
+        self.assertEqual(guia.estado, EstadoGuiaTransferencia.BORRADOR)
+        self.assertEqual(MovimientoStock.objects.count(), 0)
+
+    def test_despachar_lineas_duplicadas_suman_demanda(self):
+        """Dos líneas del mismo ítem no pueden exceder el saldo juntas."""
+        guia = self.crear_guia(
+            lineas=[self.linea_variante("30"), self.linea_variante("30")]
+        )
+        with self.assertRaises(ValueError):
+            services.despachar(guia, usuario=self.operario_l1)
+        self.stock_var_l1.refresh_from_db()
+        self.assertEqual(
+            self.stock_var_l1.cantidad_disponible, Decimal("50.0000")
+        )
+
+    def test_despachar_variante_registra_item(self):
+        """La salida de una variante guarda su FK en el movimiento."""
+        guia = self.crear_guia()
+        services.despachar(guia, usuario=self.operario_l1)
+        mov = MovimientoStock.objects.get(
+            referencia=guia.codigo_guia, tipo=TipoMovimiento.SALIDA
+        )
+        self.assertEqual(mov.variante, self.variante)
+
     def test_despachar_saldo_insuficiente(self):
         """No se despacha nada si alguna línea excede el saldo."""
         guia = self.crear_guia(lineas=[self.linea_variante("999")])
@@ -423,6 +488,19 @@ class RecibirServiceTest(BaseTransferenciaTest):
         self.assertEqual(
             self.stock_var_l1.cantidad_disponible, Decimal("45.0000")
         )
+
+    def test_recibir_persiste_cantidad_recibida(self):
+        """La recepción parcial deja la cantidad recibida en la línea."""
+        guia = self.despachar()
+        linea = guia.lineas.get()
+        services.recibir(
+            guia,
+            cantidades={linea.id: Decimal("5")},
+            usuario=self.operario_l2,
+        )
+        linea.refresh_from_db()
+        self.assertEqual(linea.cantidad_recibida, Decimal("5.0000"))
+        self.assertEqual(linea.estado, EstadoLineaGuia.DESVIADA)
 
     def test_recibir_lote_crea_lote_en_destino(self):
         """La recepción materializa un lote nuevo en el destino."""
@@ -540,6 +618,18 @@ class RechazarServiceTest(BaseTransferenciaTest):
             tipo=TipoMovimiento.ENTRADA,
         )
         self.assertEqual(mov.count(), 1)
+
+    def test_rechazar_persiste_motivo_y_no_infla_longitud(self):
+        """El motivo queda guardado y la reversa conserva la longitud inicial."""
+        guia = self.despachar(lineas=[self.linea_lote()])
+        services.rechazar(
+            guia, motivo="Sin cupo", usuario=self.operario_l1
+        )
+        guia.refresh_from_db()
+        self.assertEqual(guia.motivo_rechazo, "Sin cupo")
+        self.lote.refresh_from_db()
+        self.assertEqual(self.lote.longitud_inicial, Decimal("100.0000"))
+        self.assertEqual(self.lote.longitud_actual, Decimal("100.0000"))
 
     def test_rechazar_lote_en_transito_revierte_lote(self):
         """El revertir de un lote usa entrada_lote (no salida_de_stock)."""
