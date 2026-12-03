@@ -38,6 +38,15 @@ Punto de entrada a la especificación de **DLL Sublimados**: sistema de gestión
 | [12 Estado del código vs especificación](12-estado-del-codigo-vs-especificacion.md) | Qué de la especificación está implementado, qué falta y en qué dirección se resuelve cada diferencia. |
 | [13 Instalación y entorno local](13-instalacion-y-entorno-local.md) | Requisitos, entorno virtual, variables de entorno, comandos y estructura del repositorio. |
 | [14 Convenciones de commits](14-convenciones-de-commits.md) | Estándar Conventional Commits, tipos, ámbitos, desglose con viñetas y checklist para PRs. |
+| [15 Normas de pruebas](15-normas-de-pruebas.md) | Aislamiento de BD, fixtures, hasher de test, rendimiento, determinismo y checklist de PR. |
+
+### Auditorías
+
+| Nota | Contenido |
+| --- | --- |
+| [Auditoría de lentitud de tests](auditorias/auditoria-lentitud-tests.md) | Causa raíz, evidencia, responsables y corrección de la suite lenta. |
+| [Auditoría de inventario frontend-backend](auditorias/inventario-frontend-backend.md) | Contrato real de la API de inventario frente al frontend. |
+| [Instrucciones frontend de inventario](auditorias/instrucciones-frontend-inventario.md) | Detalle de implementación de las pantallas de inventario. |
 
 ### Modelo de datos por esquema
 
