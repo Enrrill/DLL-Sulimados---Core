@@ -48,6 +48,11 @@ const ValorizacionPage = lazy(() =>
     default: m.ValorizacionPage,
   }))
 );
+const TransferenciasPage = lazy(() =>
+  import("../features/inventario/pages/TransferenciasPage").then((m) => ({
+    default: m.TransferenciasPage,
+  }))
+);
 
 function CargandoModulo() {
   return (
@@ -90,6 +95,10 @@ export function AppRouter() {
             <Route
               path="/inventario/valorizacion"
               element={<ValorizacionPage />}
+            />
+            <Route
+              path="/inventario/transferencias"
+              element={<TransferenciasPage />}
             />
           </Route>
         </Route>

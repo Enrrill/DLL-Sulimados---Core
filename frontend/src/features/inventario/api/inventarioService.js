@@ -397,20 +397,27 @@ export async function despacharGuiaTransferencia(id) {
  * Recepción completa: sin body. Parcial:
  *   { cantidades: { "<linea_id>": "12.0000" } }
  * El backend marca la línea como DESVIADA si se recibe menos de lo enviado.
+ *
+ * `observaciones` es opcional: solo se envía si el usuario escribe algo, para
+ * que los serializers que aún no lo definen lo ignoren sin romper la petición.
  */
-export async function recibirGuiaTransferencia(id, { cantidades } = {}) {
+export async function recibirGuiaTransferencia(
+  id,
+  { cantidades, observaciones } = {}
+) {
   let cuerpo = {};
 
   if (cantidades && typeof cantidades === "object" && Object.keys(cantidades).length > 0) {
-    cuerpo = {
-      cantidades: Object.fromEntries(
-        Object.entries(cantidades).map(([lineaId, valor]) => [
-          lineaId,
-          decimalEnvio(valor),
-        ])
-      ),
-    };
+    cuerpo.cantidades = Object.fromEntries(
+      Object.entries(cantidades).map(([lineaId, valor]) => [
+        lineaId,
+        decimalEnvio(valor),
+      ])
+    );
   }
+
+  const observacionesLimpias = String(observaciones ?? "").trim();
+  if (observacionesLimpias) cuerpo.observaciones = observacionesLimpias;
 
   const { data } = await peticion(
     http.post(RUTAS_INVENTARIO.guiaRecibir(id), cuerpo),

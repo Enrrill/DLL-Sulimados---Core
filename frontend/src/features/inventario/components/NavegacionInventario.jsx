@@ -1,9 +1,8 @@
 /**
  * NavegacionInventario.jsx — Subnavegación del módulo de Inventario.
  *
- * Enlaza las subvistas disponibles y mantiene el aviso «Pronto» para
- * Transferencias (Paso 5). Se filtra con la matriz RBAC (`usePermisos`): el
- * vendedor no ve Movimientos ni Consolidado/Valorización.
+ * Enlaza todas las subvistas finales del módulo. Se filtra con la matriz RBAC
+ * (`usePermisos`): el vendedor no ve Movimientos ni Consolidado/Valorización.
  */
 
 import { NavLink } from "react-router-dom";
@@ -19,7 +18,8 @@ const ITEMS = [
     id: "transferencias",
     texto: "Transferencias",
     ruta: "/inventario/transferencias",
-    disponible: false,
+    accion: "VER_TRANSFERENCIAS",
+    disponible: true,
   },
   {
     id: "movimientos",
