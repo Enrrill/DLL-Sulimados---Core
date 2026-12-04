@@ -27,7 +27,7 @@ Requerimientos funcionales (RF) y no funcionales (RNF) depurados y numerados, co
 
 | ID | Requerimiento | Origen (crudo) |
 | --- | --- | --- |
-| RF-01 | Autorización y autenticación de usuarios con sesión segura (cookie firmada y CSRF). Login y SignUp en dos vistas del mismo módulo | "Módulo Login – Sign Up" |
+| RF-01 | Autenticación con JWT: token de acceso y refresh rotativo/revocable. Login y SignUp en dos vistas del mismo módulo | "Módulo Login – Sign Up" |
 | RF-02 | Roles en BD con alcance por un solo local (operarios, gerentes) o global (dueño, admin, gerencia) (modelo mixto); matriz de permisos por rol definida en código del backend | "Usuarios con alcance por local" |
 | RF-03 | Página de perfil y **configuración de usuario**: cambiar contraseña, datos personales, preferencias de vista (local por defecto) | "Módulo de Configuración de Usuario" |
 | RF-04 | CRUD de locales y de sus datos de contacto; asignación usuario-local | "Locales y trabajadores" |
@@ -148,7 +148,7 @@ Requerimientos funcionales (RF) y no funcionales (RNF) depurados y numerados, co
 | --- | --- |
 | RNF-01 | Web responsiva; el uso desde tablet en el piso de producción corre sobre la misma interfaz, no una app aparte |
 | RNF-02 | Django 5+ y PostgreSQL 14+, desplegados en **un servidor central único**; los 3 locales se conectan por internet |
-| RNF-03 | Autenticación con sesiones firmadas, contraseñas hasheadas (PBKDF2/Argon2), permisos verificados a nivel de servidor, no solo de UI |
+| RNF-03 | Autenticación con JWT, contraseñas hasheadas (PBKDF2/Argon2), permisos verificados a nivel de servidor, no solo de UI |
 | RNF-04 | **Toda** escritura en entidades de negocio (stock, venta, compra, producción, comisión) genera log auditable append-only |
 | RNF-05 | Multi-moneda (USD + Bs.) con tipo de cambio editable por admin e histórico conservado para precisión contable |
 | RNF-06 | Copias de seguridad PostgreSQL diarias automáticas; probabilidad de recuperación RPO ≤ 24 h |

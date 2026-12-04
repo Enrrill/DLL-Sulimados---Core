@@ -6,9 +6,9 @@ from typing import cast
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.response import Response
-from rest_framework.test import APIClient
+from rest_framework.test import APIClient, APITestCase
 
-from backend.apps.core.choices import TipoComprobante
+from backend.apps.core.choices import RolUsuario, TipoComprobante
 from backend.apps.core.models import (
     ContadorCorrelativo,
     Local,
@@ -149,6 +149,8 @@ class CoreModelsTest(TestCase):
         )
 
     def test_usuario_sin_local_no_ve_locales(self):
+        self.user.rol = RolUsuario.GERENTE
+        self.user.save(update_fields=["rol"])
         client = APIClient()
         login = client.post(
             "/api/v1/auth/token/",
@@ -171,8 +173,9 @@ class CoreModelsTest(TestCase):
             codigo="L02",
             nombre="Local Secundario",
         )
+        self.user.rol = RolUsuario.GERENTE
         self.user.local = self.local
-        self.user.save(update_fields=["local"])
+        self.user.save(update_fields=["rol", "local"])
 
         client = APIClient()
         login = client.post(
@@ -274,3 +277,142 @@ class CoreModelsTest(TestCase):
             anio=2026,
         )
         self.assertEqual(contador.numero_actual, 2)
+
+
+class CoreAuthJWTTest(APITestCase):
+    token_url = "/api/v1/auth/token/"
+    refresh_url = "/api/v1/auth/token/refresh/"
+    logout_url = "/api/v1/auth/token/logout/"
+
+    def setUp(self):
+        self.local = Local.objects.create(
+            codigo="L01",
+            nombre="Local Principal",
+        )
+        self.user = Usuario.objects.create_user(
+            nombre_usuario="testuser",
+            correo="test@example.com",
+            password="securepassword",
+            local=self.local,
+        )
+
+    def iniciar_sesion(self, user=None, password="securepassword"):
+        user = user or self.user
+        response = self.client.post(
+            self.token_url,
+            {"nombre_usuario": user.nombre_usuario, "password": password},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("access", response.data)
+        self.assertIn("refresh", response.data)
+        return response.data
+
+    def autenticar(self, user=None, password="securepassword"):
+        tokens = self.iniciar_sesion(user, password)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
+        return tokens
+
+    def test_login_perfil_y_logout_por_jwt(self):
+        tokens = self.autenticar()
+        response = self.client.get("/api/v1/core/perfil/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["id"], self.user.id)
+
+        response = self.client.post(
+            self.logout_url,
+            {"refresh": tokens["refresh"]},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+
+        response = self.client.post(
+            self.refresh_url,
+            {"refresh": tokens["refresh"]},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 401)
+
+    def test_refresh_rota_token_y_rechaza_el_anterior(self):
+        tokens = self.iniciar_sesion()
+        response = self.client.get("/api/v1/core/perfil/")
+        self.assertEqual(response.status_code, 401)
+
+        refresh_response = self.client.post(
+            self.refresh_url,
+            {"refresh": tokens["refresh"]},
+            format="json",
+        )
+        self.assertEqual(refresh_response.status_code, 200)
+        self.assertIn("access", refresh_response.data)
+        self.assertIn("refresh", refresh_response.data)
+        self.assertNotEqual(refresh_response.data["refresh"], tokens["refresh"])
+
+        replay_response = self.client.post(
+            self.refresh_url,
+            {"refresh": tokens["refresh"]},
+            format="json",
+        )
+        self.assertEqual(replay_response.status_code, 401)
+
+    def test_login_rechaza_credenciales_invalidas(self):
+        response = self.client.post(
+            self.token_url,
+            {"nombre_usuario": "testuser", "password": "incorrecta"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 401)
+
+    def test_login_rechaza_campos_incompletos(self):
+        response = self.client.post(
+            self.token_url,
+            {"nombre_usuario": "testuser"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_usuario_inactivo_no_puede_iniciar_sesion(self):
+        self.user.activo = False
+        self.user.save(update_fields=["activo"])
+
+        response = self.client.post(
+            self.token_url,
+            {"nombre_usuario": "testuser", "password": "securepassword"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 401)
+
+    def test_perfil_sin_token_es_rechazado(self):
+        response = self.client.get("/api/v1/core/perfil/")
+        self.assertEqual(response.status_code, 401)
+
+    def test_vendedor_no_puede_listar_usuarios(self):
+        self.user.rol = "vendedor"
+        self.user.save(update_fields=["rol"])
+        self.autenticar()
+
+        response = self.client.get("/api/v1/core/usuarios/")
+        self.assertEqual(response.status_code, 403)
+
+    def test_administrador_puede_listar_usuarios(self):
+        self.user.rol = "admin"
+        self.user.save(update_fields=["rol"])
+        self.autenticar()
+
+        response = self.client.get("/api/v1/core/usuarios/")
+        self.assertEqual(response.status_code, 200)
+
+    def test_gerente_puede_ver_locales_pero_no_crearlos(self):
+        self.user.rol = "gerente"
+        self.user.save(update_fields=["rol"])
+        self.autenticar()
+
+        response = self.client.get("/api/v1/core/locales/")
+        self.assertEqual(response.status_code, 200)
+
+        response = self.client.post(
+            "/api/v1/core/locales/",
+            {"codigo": "L02", "nombre": "Local Secundario"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 403)
