@@ -27,5 +27,6 @@ class UsuarioSerializer(serializers.ModelSerializer):
             "local_info",
             "es_global",
             "activo",
+            "is_superuser",
         ]
-        read_only_fields = ["id"]
+        read_only_fields = ["id", "is_superuser"]
