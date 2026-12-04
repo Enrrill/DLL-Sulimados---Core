@@ -120,6 +120,9 @@ export const TIPOS_MOVIMIENTO = Object.freeze(["ENTRADA", "SALIDA", "TRANSFERENC
 
 export const FILTROS_VENCIMIENTO = Object.freeze(["vencido", "vigente", "sin_fecha"]);
 
+/** Monedas admitidas por la valorización del inventario. */
+export const MONEDAS_VALORIZACION = Object.freeze(["USD", "VES"]);
+
 /** Convierte un decimal de envío a string, sin pasar por coma flotante. */
 function decimalEnvio(valor) {
   if (valor === undefined || valor === null || valor === "") return valor;
@@ -432,7 +435,8 @@ export async function rechazarGuiaTransferencia(id, { motivo } = {}) {
 
 /**
  * Historial de movimientos (solo lectura).
- * Filtros: `local`, `tipo` (ENTRADA | SALIDA | TRANSFERENCIA),
+ * Filtros: `local`, `tipo` (ENTRADA | SALIDA | TRANSFERENCIA), `material`,
+ * `variante`, `lote`, `fecha_desde` / `fecha_hasta` (ISO `YYYY-MM-DD`),
  * `ordering` (`creado_en` / `-creado_en`) y `page`.
  *
  * Puede devolver `tipo_item` o el ítem como `null` en registros históricos;
@@ -526,7 +530,8 @@ export async function eliminarNivelMinimo(id) {
 
 /**
  * Alertas de stock. Devuelve una lista simple (sin `count`/`next`/`results`).
- * Filtro: `local`.
+ * Filtros habituales: `local` y, si el backend los admite, `tipo_item` /
+ * `severidad`.
  *
  * Cada alerta trae `alcance` (LOCAL/GLOBAL), `local` (null en GLOBAL),
  * `tipo_item` (MATERIAL/PRODUCTO), `item`, `cantidad_disponible`,
@@ -542,10 +547,12 @@ export function listarAlertasStock(filtros = {}) {
 
 /**
  * Stock consolidado. Devuelve una lista simple (sin paginación).
- * Filtro: `tipo` (MATERIAL/PRODUCTO).
+ * Filtros habituales: `tipo` (MATERIAL/PRODUCTO), `local` y `material`.
  *
  * Cada fila: `tipo`, `item_codigo`, `item_nombre`, `cantidad_total`,
- * `cantidad_reservada_total` (decimales string).
+ * `cantidad_reservada_total` (decimales string). Si el backend desglosa por
+ * sucursal, la fila puede incluir además `local`, `cantidad_disponible` y
+ * `cantidad_reservada`.
  *
  * Solo `admin` / `gerente`.
  */
@@ -561,10 +568,11 @@ export function listarStocksConsolidado(filtros = {}) {
 
 /**
  * Valorización del inventario (paginada).
- * Filtros: `local`, `material_id`, `material` y `page`.
+ * Filtros: `local`, `material_id`, `material`, `moneda` (`USD` | `VES`)
+ * y `page`.
  *
  * Cada fila: `local`, `material_id`, `material`, `cantidad_disponible`,
- * `costo_promedio`, `valor_total` (strings) y `moneda: "USD"`.
+ * `costo_promedio`, `valor_total` (strings) y `moneda` (`"USD"` por defecto).
  *
  * Solo `admin` / `gerente`.
  */
@@ -577,15 +585,26 @@ export function listarValorizacion(filtros = {}) {
 }
 
 /**
- * Suma `valor_total` (solo moneda USD) con aritmética decimal segura.
- * @param {object[]} filas
+ * Suma `valor_total` de una moneda con aritmética decimal segura.
+ * @param {object[]|object} filas — lista o página normalizada de DRF.
+ * @param {"USD"|"VES"} [moneda="USD"]
  * @returns {string} total con 2 decimales
  */
-export function totalValorizacionUSD(filas = []) {
+export function totalValorizacion(filas = [], moneda = "USD") {
   const lista = Array.isArray(filas) ? filas : extraerResultados(filas);
+  const buscada = String(moneda ?? "USD").toUpperCase();
   const valores = lista
-    .filter((fila) => (fila?.moneda ?? "USD") === "USD")
+    .filter((fila) => String(fila?.moneda ?? "USD").toUpperCase() === buscada)
     .map((fila) => fila?.valor_total);
 
   return sumarDecimales(valores, 2);
+}
+
+/**
+ * Compatibilidad: suma `valor_total` en USD.
+ * @param {object[]|object} filas
+ * @returns {string} total con 2 decimales
+ */
+export function totalValorizacionUSD(filas = []) {
+  return totalValorizacion(filas, "USD");
 }

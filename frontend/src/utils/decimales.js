@@ -77,3 +77,61 @@ export function sumarDecimales(valores = [], decimales = 2) {
 export function sumarCantidades(valores = []) {
   return sumarDecimales(valores, 4);
 }
+
+/**
+ * Resta dos decimales con enteros escalados (sin coma flotante).
+ * @param {string|number} valor
+ * @param {string|number} sustraendo
+ * @param {number} [decimales=4]
+ * @returns {string}
+ */
+export function restarDecimales(valor, sustraendo, decimales = 4) {
+  const total = escalar(valor, decimales) - escalar(sustraendo, decimales);
+  return formatearEscalado(total, decimales);
+}
+
+/**
+ * Compara dos decimales como strings.
+ * @returns {-1|0|1} negativo si `a < b`, 0 si son iguales, 1 si `a > b`.
+ */
+export function compararDecimales(a, b, decimales = 4) {
+  const izquierda = escalar(a, decimales);
+  const derecha = escalar(b, decimales);
+
+  if (izquierda === derecha) return 0;
+  return izquierda > derecha ? 1 : -1;
+}
+
+/**
+ * Formatea un decimal como string con separadores de miles (`es-VE`).
+ * No usa `Number()`: conserva la precisión del entero escalado.
+ *
+ * @param {string|number} valor
+ * @param {number} [decimales=4]
+ * @param {{ fijo?: boolean }} [opciones] — `fijo` conserva todos los decimales.
+ * @returns {string}
+ */
+export function formatearDecimal(valor, decimales = 4, { fijo = false } = {}) {
+  const texto = formatearEscalado(escalar(valor, decimales), decimales);
+  const negativo = texto.startsWith("-");
+  const sinSigno = negativo ? texto.slice(1) : texto;
+  const [entera = "0", fraccion = ""] = sinSigno.split(".");
+
+  const agrupada = entera.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const fraccionFinal = fijo ? fraccion : fraccion.replace(/0+$/, "");
+  const cuerpo = fraccionFinal ? `${agrupada},${fraccionFinal}` : agrupada;
+
+  return `${negativo ? "-" : ""}${cuerpo}`;
+}
+
+/** Formatea una cantidad de stock; `—` cuando el valor no viene. */
+export function formatearCantidad(valor, decimales = 4) {
+  if (valor === null || valor === undefined || valor === "") return "—";
+  return formatearDecimal(valor, decimales);
+}
+
+/** Formatea un monto monetario con 2 decimales fijos; `—` si no viene. */
+export function formatearMonto(valor, decimales = 2) {
+  if (valor === null || valor === undefined || valor === "") return "—";
+  return formatearDecimal(valor, decimales, { fijo: true });
+}

@@ -23,6 +23,31 @@ const LotesPage = lazy(() =>
     default: m.LotesPage,
   }))
 );
+const NivelesMinimosPage = lazy(() =>
+  import("../features/inventario/pages/NivelesMinimosPage").then((m) => ({
+    default: m.NivelesMinimosPage,
+  }))
+);
+const AlertasStockPage = lazy(() =>
+  import("../features/inventario/pages/AlertasStockPage").then((m) => ({
+    default: m.AlertasStockPage,
+  }))
+);
+const MovimientosPage = lazy(() =>
+  import("../features/inventario/pages/MovimientosPage").then((m) => ({
+    default: m.MovimientosPage,
+  }))
+);
+const StockConsolidadoPage = lazy(() =>
+  import("../features/inventario/pages/StockConsolidadoPage").then((m) => ({
+    default: m.StockConsolidadoPage,
+  }))
+);
+const ValorizacionPage = lazy(() =>
+  import("../features/inventario/pages/ValorizacionPage").then((m) => ({
+    default: m.ValorizacionPage,
+  }))
+);
 
 function CargandoModulo() {
   return (
@@ -49,6 +74,23 @@ export function AppRouter() {
             {/* ── Módulo Inventario (feature/modulo-productos) ── */}
             <Route path="/inventario" element={<InventarioPage />} />
             <Route path="/inventario/lotes" element={<LotesPage />} />
+            <Route
+              path="/inventario/niveles-minimos"
+              element={<NivelesMinimosPage />}
+            />
+            <Route path="/inventario/alertas" element={<AlertasStockPage />} />
+            <Route
+              path="/inventario/movimientos"
+              element={<MovimientosPage />}
+            />
+            <Route
+              path="/inventario/consolidado"
+              element={<StockConsolidadoPage />}
+            />
+            <Route
+              path="/inventario/valorizacion"
+              element={<ValorizacionPage />}
+            />
           </Route>
         </Route>
 

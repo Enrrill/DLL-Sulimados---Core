@@ -84,7 +84,7 @@
     - Consumo (`POST /lotes/{id}/consumo/`, bloqueado si `VENCIDO` o `DESPERDICIO`)
     - Marcar desperdicio (`POST /lotes/{id}/marcar-desperdicio/` con `motivo` obligatorio, `cantidad` obligatoria si `!es_continuo` y modal de confirmación explícita porque es irreversible y descuenta stock; solo `admin`/`gerente`)
     - Cambiar estado (`PATCH /lotes/{id}/estado/` con `DISPONIBLE`, `CONSIGNADO`, `EN_TRANSITO`, `RESERVADO`, `DANADO`, `VENCIDO`; nunca `DESPERDICIO`; solo `admin`/`gerente`).
-- [ ] **Paso 4 — Vistas de Control, Alertas y Reportes:**
+- [x] **Paso 4 — Vistas de Control, Alertas y Reportes:**
   - `/inventario/niveles-minimos`: filtros (`local`, `material`, `producto`), alta `POST` (exactamente uno de `material` o `producto`, `cantidad_minima_alerta >= 0`), edición `PATCH` de `cantidad_minima_alerta`, baja lógica `DELETE` (solo `admin`/`gerente`).
   - `/inventario/alertas`: lista sin paginación (`GET /alertas-stock/?local=`), columnas `alcance` (`LOCAL`/`GLOBAL`), `local` (`null` en `GLOBAL`), `tipo_item` (`MATERIAL`/`PRODUCTO`), `item`, `cantidad_disponible`, `cantidad_minima` y `faltante` (`cantidad_minima - cantidad_disponible`).
   - `/inventario/movimientos`: solo lectura (`admin`, `gerente`, `operario`), filtros (`local`, `tipo`: `ENTRADA`/`SALIDA`/`TRANSFERENCIA`, `ordering=creado_en` o `-creado_en`), mostrar `"Sin ítem (histórico)"` cuando `tipo_item` o ítem sea `null`.
@@ -243,3 +243,76 @@
 **Verificación tras Paso 3:**
 - `npm --prefix frontend run lint` (`oxlint`): `0` errores (`2` avisos preexistentes de React Compiler en `ModalProducto` y `ModalAjusteStock`).
 - `npm --prefix frontend run build` (`vite build`): `289` módulos transformados, `0` errores (`InventarioPage`: `15.31 kB`, `LotesPage`: `34.48 kB`).
+
+### Paso 4 — Completado ✅
+
+**Archivos creados:**
+- `frontend/src/utils/decimales.js` (ampliado): `restarDecimales()`, `compararDecimales()`, `formatearDecimal()`, `formatearCantidad()` y `formatearMonto()` con aritmética `BigInt` escalada; ningún monto pasa por `Number()`.
+- `frontend/src/features/inventario/utils/presentacion.js`
+  - Lectura tolerante de ítems, locales, lotes, usuarios, fechas y monedas en respuestas DRF planas o anidadas.
+- `frontend/src/features/inventario/utils/relaciones.js`
+  - `idRelacion()` / `objetoRelacion()` para ForeignKeys que llegan como id, objeto o `*_id`.
+- `frontend/src/features/inventario/utils/alertas.js`
+  - `severidadAlerta()` (`critica` / `alta` / `media` / `baja`), `faltanteAlerta()` y `alcanceAlerta()` (`LOCAL` / `GLOBAL`).
+- `frontend/src/features/inventario/hooks/useCatalogosInventario.js`
+  - Locales con `resolverLocales()` y carga completa de `/catalog/materiales/` para los filtros; `cargarTodosLosMateriales()` y `etiquetaMaterial()` reutilizables.
+- `frontend/src/features/inventario/hooks/useNivelesMinimos.js`
+  - Listado paginado con filtros `local` / `material`; CRUD con `POST`, `PATCH` y `DELETE`; `400` de duplicado material + local mostrado con mensaje explícito.
+- `frontend/src/features/inventario/hooks/useAlertasStock.js`
+  - Lista simple sin paginación; filtro `local` en API y severidad en memoria; recarga y manejo de `404`.
+- `frontend/src/features/inventario/hooks/useMovimientos.js`
+  - Auditoría paginada de solo lectura con filtros `tipo_movimiento`, `local`, `material`, `variante`, `lote`, rango de fechas y `ordering`.
+- `frontend/src/features/inventario/hooks/useStockConsolidado.js`
+  - Lista simple sin paginación con filtros `local` / `material`.
+- `frontend/src/features/inventario/hooks/useValorizacion.js`
+  - Listado paginado con filtros `local`, `material_id` y `moneda` (`USD` / `VES`); total de página calculado con `totalValorizacion()`.
+- `frontend/src/features/inventario/components/ContenedorTabla.jsx`
+  - Estados comunes de tabla: cargando, error con reintento, vacío y contenido.
+- `frontend/src/features/inventario/components/SinPermisoInventario.jsx`
+  - Bloqueo visual para accesos directos por URL a subvistas restringidas.
+- `frontend/src/features/inventario/components/ModalNivelMinimo.jsx`
+  - Alta/edición de umbrales; local y material inmutables al editar; error `400` visible dentro del modal.
+- `frontend/src/features/inventario/components/FiltrosNivelesMinimos.jsx`
+- `frontend/src/features/inventario/components/TablaNivelesMinimos.jsx`
+  - Columnas material (`codigo` + `nombre`), local, `stock_minimo`, `stock_maximo` y `punto_reorden`; acciones solo para `admin`/`gerente`.
+- `frontend/src/features/inventario/components/BadgeSeveridadAlerta.jsx`
+  - Badges diferenciados por severidad (`Crítica` roja, `Alta` ámbar, `Media` azul, `Baja` verde).
+- `frontend/src/features/inventario/components/FiltrosAlertas.jsx`
+- `frontend/src/features/inventario/components/TablaAlertas.jsx`
+  - Columnas alcance, local (`Global` si es `null`), tipo, ítem, disponible, mínimo, faltante y enlace a `/inventario/lotes`.
+- `frontend/src/features/inventario/components/FiltrosMovimientos.jsx`
+- `frontend/src/features/inventario/components/TablaMovimientos.jsx`
+  - Columnas fecha, tipo, ítem/lote (`Sin ítem (histórico)` cuando falta), locales involucrados, cantidad, referencia y usuario.
+- `frontend/src/features/inventario/components/FiltrosConsolidado.jsx`
+- `frontend/src/features/inventario/components/TablaConsolidado.jsx`
+  - Desglose disponible / reservado / total por sucursal; cálculos con `sumarDecimales()` / `restarDecimales()`.
+- `frontend/src/features/inventario/components/FiltrosValorizacion.jsx`
+- `frontend/src/features/inventario/components/TablaValorizacion.jsx`
+  - Montos como string formateados con `formatearMonto()` y total de página con `totalValorizacion()`.
+- `frontend/src/features/inventario/pages/NivelesMinimosPage.jsx`
+- `frontend/src/features/inventario/pages/AlertasStockPage.jsx`
+- `frontend/src/features/inventario/pages/MovimientosPage.jsx`
+- `frontend/src/features/inventario/pages/StockConsolidadoPage.jsx`
+- `frontend/src/features/inventario/pages/ValorizacionPage.jsx`
+
+**Archivos modificados:**
+- `frontend/src/features/inventario/api/inventarioService.js`
+  - Añadidos `MONEDAS_VALORIZACION` y `totalValorizacion(filas, moneda)`; `totalValorizacionUSD()` queda como compatibilidad.
+  - Comentarios de contrato actualizados para filtros de movimientos (material, variante, lote, fechas), alertas y consolidado.
+- `frontend/src/app/router.jsx`
+  - Rutas nuevas: `/inventario/niveles-minimos`, `/inventario/alertas`, `/inventario/movimientos`, `/inventario/consolidado` y `/inventario/valorizacion`, con carga diferida.
+- `frontend/src/features/inventario/components/NavegacionInventario.jsx`
+  - Las cinco subvistas quedan habilitadas y filtradas por RBAC; Transferencias sigue como «Pronto» hasta el Paso 5.
+- `contexto.md`
+  - Paso 4 marcado `[x]` y Bitácora de Avance actualizada.
+
+**Notas de alcance:**
+- Niveles mínimos tolera ambos contratos: escribe `cantidad_minima_alerta` y también los alias `stock_minimo`, `stock_maximo` y `punto_reorden`; los campos no reconocidos son ignorados por DRF.
+- El filtro de UI `tipo_movimiento` se envía como `tipo` (nombre del campo en `MovimientoStock`); el filtro de severidad de alertas se calcula en el frontend.
+- `Movimientos`, `Consolidado` y `Valorización` bloquean el acceso directo por URL para roles sin permiso (`403`/RBAC), además de ocultarse en la navegación.
+- No se realizaron escrituras contra `/catalog/` ni contra endpoints de movimientos/consolidado/valorización.
+
+**Verificación tras Paso 4:**
+- `npm --prefix frontend run lint` (`oxlint`): `0` errores (`2` avisos preexistentes de React Compiler en `ModalProducto` y `ModalAjusteStock`).
+- `npm --prefix frontend run build` (`vite build`): `318` módulos transformados, `0` errores.
+- Chunks nuevos: `NivelesMinimosPage` (`13.85 kB`), `AlertasStockPage` (`7.18 kB`), `MovimientosPage` (`8.41 kB`), `StockConsolidadoPage` (`6.30 kB`) y `ValorizacionPage` (`7.19 kB`).

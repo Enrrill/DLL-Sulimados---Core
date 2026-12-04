@@ -1,10 +1,9 @@
 /**
  * NavegacionInventario.jsx — Subnavegación del módulo de Inventario.
  *
- * Enlaza las subvistas disponibles y, mientras los siguientes pasos las
- * implementan, muestra un aviso para las que aún están en desarrollo.
- * Se filtra con la matriz RBAC (`usePermisos`): el vendedor no ve
- * Movimientos ni Consolidado/Valorización.
+ * Enlaza las subvistas disponibles y mantiene el aviso «Pronto» para
+ * Transferencias (Paso 5). Se filtra con la matriz RBAC (`usePermisos`): el
+ * vendedor no ve Movimientos ni Consolidado/Valorización.
  */
 
 import { NavLink } from "react-router-dom";
@@ -27,33 +26,35 @@ const ITEMS = [
     texto: "Movimientos",
     ruta: "/inventario/movimientos",
     accion: "VER_MOVIMIENTOS",
-    disponible: false,
+    disponible: true,
   },
   {
     id: "niveles",
     texto: "Niveles mínimos",
     ruta: "/inventario/niveles-minimos",
-    disponible: false,
+    accion: "VER_NIVELES_MINIMOS",
+    disponible: true,
   },
   {
     id: "alertas",
     texto: "Alertas",
     ruta: "/inventario/alertas",
-    disponible: false,
+    accion: "VER_ALERTAS",
+    disponible: true,
   },
   {
     id: "consolidado",
     texto: "Consolidado",
     ruta: "/inventario/consolidado",
     accion: "VER_CONSOLIDADO",
-    disponible: false,
+    disponible: true,
   },
   {
     id: "valorizacion",
     texto: "Valorización",
     ruta: "/inventario/valorizacion",
     accion: "VER_VALORIZACION",
-    disponible: false,
+    disponible: true,
   },
 ];
 
