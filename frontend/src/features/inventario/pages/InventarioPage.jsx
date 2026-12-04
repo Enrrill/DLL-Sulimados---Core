@@ -3,20 +3,19 @@
  *
  * Estructura:
  *   CabeceraPagina "Inventario"
- *     ├── Botón "Ajustar stock"  (secondary)
  *     └── Botón "+ Nuevo producto / material" (primary)
  *   Pestañas: "Productos (n)" | "Materia prima (n)"
  *   FiltrosInventario
  *   TablaInventario  (filtrada y paginada)
  *
- * Los modales (ModalProducto, ModalAjusteStock, ModalConfirmacion) se montan
+ * Los modales (ModalProducto, ModalConfirmacion) se montan
  * condicionalmente según el estado `modal` de useInventario.
+ * Nota: `ModalAjusteStock.jsx` se conserva en el código para reutilizarlo en Auditoría.
  */
 
 import { CabeceraPagina } from "../../../app/layout/AppShell";
 import { Button } from "../../../components/Button";
 import { FiltrosInventario } from "../components/FiltrosInventario";
-import { ModalAjusteStock } from "../components/ModalAjusteStock";
 import { ModalConfirmacion } from "../components/ModalConfirmacion";
 import { ModalProducto } from "../components/ModalProducto";
 import { TablaInventario } from "../components/TablaInventario";
@@ -52,30 +51,6 @@ export function InventarioPage() {
     <>
       {/* ── Encabezado ─────────────────────────────────────────────── */}
       <CabeceraPagina titulo="Inventario">
-        <Button
-          variant="secondary"
-          inline
-          onClick={inv.abrirAjuste}
-        >
-          {/* Icono de ajuste (dos flechas) */}
-          <svg
-            viewBox="0 0 24 24"
-            width={15}
-            height={15}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-            className="shrink-0"
-          >
-            <path d="M17 3l4 4-4 4M7 21l-4-4 4-4" />
-            <path d="M21 7H3M3 17h18" />
-          </svg>
-          Ajustar stock
-        </Button>
-
         <Button variant="primary" inline onClick={inv.abrirNuevo}>
           {labelNuevo}
         </Button>
@@ -137,6 +112,7 @@ export function InventarioPage() {
       {/* ── Modales ────────────────────────────────────────────────── */}
       {inv.modal === "nuevo" && (
         <ModalProducto
+          key={`nuevo-${inv.pestana}`}
           modo="nuevo"
           tipoInicial={inv.pestana}
           onGuardar={inv.crearItem}
@@ -146,17 +122,10 @@ export function InventarioPage() {
 
       {inv.modal === "editar" && inv.itemSeleccionado && (
         <ModalProducto
+          key={`editar-${inv.itemSeleccionado.id}`}
           modo="editar"
           item={inv.itemSeleccionado}
           onGuardar={inv.editarItem}
-          onCerrar={inv.cerrarModal}
-        />
-      )}
-
-      {inv.modal === "ajuste" && (
-        <ModalAjusteStock
-          items={inv.todosLosItems}
-          onGuardar={inv.ajustarStock}
           onCerrar={inv.cerrarModal}
         />
       )}
@@ -165,7 +134,7 @@ export function InventarioPage() {
         <ModalConfirmacion
           titulo="Eliminar ítem"
           mensaje="¿Seguro que deseas eliminar este ítem del inventario?"
-          detalle={inv.itemSeleccionado.descripcion}
+          detalle={inv.itemSeleccionado.descripcion || "Ítem sin descripción"}
           textoConfirmar="Eliminar"
           onConfirmar={() => inv.eliminarItem(inv.itemSeleccionado.id)}
           onCerrar={inv.cerrarModal}

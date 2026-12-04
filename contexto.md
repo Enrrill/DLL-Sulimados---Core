@@ -1,0 +1,179 @@
+# contexto.md — Integración Frontend Inventario (`feature/modulo-productos`, PR #16)
+
+> **Archivo de respaldo y relevo (Antigravity <-> OpenCode).**
+> Fuente de verdad técnica del backend: `instrucciones-frontend-inventario.md`.
+> Si se agota la cuota de esta sesión, leer este archivo e `instrucciones-frontend-inventario.md` y continuar exactamente desde el siguiente paso pendiente `[ ]`.
+
+---
+
+## 1. Reglas críticas de trabajo y sincronización
+
+1. **Git:** NO ejecutar `git pull` desde `develop` ni mezclar ramas externas. Trabajar únicamente sobre archivos locales de `frontend/`.
+2. **Ejecución estricta paso a paso:** 5 pasos secuenciales. Ejecutar **un solo paso por turno**, actualizar `[x]` y la **Bitácora de Avance** en este archivo, y detenerse esperando confirmación antes del siguiente paso.
+3. **Alcance y preservación:**
+   - Reutilizar el cliente HTTP (`frontend/src/services/http.js`) y contexto de autenticación (`frontend/src/hooks/useAuth.js`) existentes.
+   - Conservar `frontend/src/features/inventario/components/ModalAjusteStock.jsx` en el repositorio (aunque oculto de Inventario) para su reutilización futura en **Auditoría**.
+
+---
+
+## 2. Decisiones de revisión UI (filtradas con el equipo)
+
+### SÍ aplicar (ejecutado en Paso 1)
+1. **Botón y Modal "Ajustar stock":** Ocultado/removido de `InventarioPage.jsx` tanto en *Productos* como en *Materia prima*, conservando `ModalAjusteStock.jsx` intacto para Auditoría.
+2. **Modal de creación/edición de ítem (`ModalProducto.jsx`):**
+   - `color` y `descripcion` son campos opcionales (sin validación obligatoria ni bordes rojos al quedar vacíos).
+   - Preselección automática del tipo de ítem según la pestaña activa (`PRODUCTO` -> *Producto terminado* desde *Productos*, `MATERIAL` -> *Materia prima* desde *Materia prima*), conservando el mismo modal compartido.
+3. **Barra de búsqueda y filtros (`FiltrosInventario.jsx`):**
+   - Etiqueta `<label>` visible (`"Buscar"`) encima del input de búsqueda, igual que *Categoría* y *Color*.
+   - Alineación vertical y horizontal de todos los controles dentro de la fila (`h-9` + `items-end`).
+
+### NO aplicar (descartados explícitamente)
+- NO modificar la dirección nativa hacia arriba en la que abren los `<select>` del modal.
+- NO mover la barra de filtros flotante dentro de la cabecera de la tabla; mantenerla en su contenedor actual.
+
+---
+
+## 3. Reglas transversales del contrato backend
+
+1. **Lo que NO existe (eliminar/evitar a partir de Paso 2-3):**
+   - NO consumir `/api/v1/inventory/items/`.
+   - NO hacer ajuste manual de stock por producto.
+   - NO enviar `POST`, `PUT`, `PATCH` ni `DELETE` a `/api/v1/catalog/` (es 100% solo lectura; escritura devuelve `405`).
+   - NO asumir `precio`, `valor_stock` ni `unidad_medida` en `Producto`; el stock de producto vive por variante (`VarianteProducto`).
+   - NO asumir `color` en `Material`.
+   - NO enviar `PUT`, `PATCH` genérico ni `DELETE` sobre `lotes` (`405`).
+   - NO enviar `DELETE` sobre `guias-transferencia`.
+2. **Convenciones de API:**
+   - Prefijos: `/api/v1/inventory/` y `/api/v1/catalog/` (cliente `http` en `frontend/src/services/http.js` ya tiene `baseURL: /api/v1` e interceptor JWT Bearer + refresh).
+   - Paginación por defecto: 20 elementos (`{ count, next, previous, results }`).
+   - **Excepciones sin paginación (devuelven lista simple):** `/api/v1/inventory/alertas-stock/` y `/api/v1/inventory/stocks/consolidado/`.
+   - Fechas: ISO 8601 (`YYYY-MM-DD` en filtros).
+   - Decimales: se reciben y envían como `string` (ej. `"12.5000"`, `"2.50"`); no convertir a `Number` para cálculos monetarios sin precisión decimal.
+3. **Multi-local, Resolución de Locales y RBAC:**
+   - Mostrar siempre lo que devuelva la API sin inferir alcance local.
+   - **Inspección de `frontend/src/` realizada:**
+     - `frontend/src/hooks/useAuth.js` guarda `usuario` con `{ id, nombre_usuario, correo, nombre, apellido, rol, local, local_info, es_global, activo }` (espejo de `GET /api/v1/core/perfil/`).
+     - En `frontend/src/` aún no existe un servicio global de locales; en `backend/apps/core/urls.py` existe `GET /api/v1/core/locales/` (`LocalViewSet`), pero según la estrategia de respaldo: consultar `/core/locales/` si está disponible/permitido y, si no existe o falla/no hay servicio maestro, poblar los selectores extrayendo los pares únicos `{ local, local_codigo }` de `/lotes/`, `/guias-transferencia/` y `/niveles-minimos/` (además de `usuario.local` / `usuario.local_info`), e incluir un input numérico de respaldo para `local_destino` en Transferencias por si un usuario global envía a una sucursal sin movimientos previos.
+   - **Roles:** `admin`, `gerente`, `operario`, `vendedor`.
+   - **Matriz RBAC:**
+     - `vendedor`: solo lectura en Lotes, Transferencias, Stock, Niveles mínimos, Alertas y Catálogo (ocultar botones de crear, editar, consumo, desperdicio, despacho, recepción o rechazo). Sin acceso a `Movimientos` (`403`), ni a `Consolidado` / `Valorización` (solo `admin` y `gerente`).
+     - `operario`: puede operar Lotes (entrada/consumo), Transferencias (crear/editar/despachar/recibir/rechazar) y ver Movimientos/Niveles mínimos/Alertas/Catálogo; NO administra desperdicio/estado de lotes ni niveles mínimos ni ve Consolidado/Valorización.
+     - `admin` / `gerente`: acceso total incluyendo desperdicio, cambio de estado de lotes, CRUD niveles mínimos, Consolidado y Valorización.
+4. **Manejo de errores HTTP:**
+   - `400`: mostrar `detail` tal cual en UI sin reintentar automáticamente.
+   - `403`: mostrar `"No tiene permisos para esta operación"` y ocultar la acción.
+   - `404`: limpiar filtro inválido si aplica y recargar.
+   - `405`: operación no permitida.
+
+---
+
+## 4. Plan Maestro en 5 Pasos
+
+- [x] **Paso 1 — Limpieza UI filtrada:**
+  - Ocultar `Ajustar stock` en Productos y Materia prima conservando `ModalAjusteStock.jsx` para Auditoría.
+  - Hacer opcionales `color` y `descripcion` en `ModalProducto.jsx` (sin asterisco `*`, sin validación obligatoria ni bordes rojos al quedar vacíos).
+  - Preseleccionar automáticamente el tipo de ítem según pestaña activa (`PRODUCTO` / `MATERIAL`) con `key` por pestaña en `InventarioPage.jsx`.
+  - Añadir `<label>` visible (`"Buscar"`) encima del input de búsqueda y alinear controles vertical y horizontalmente en `FiltrosInventario.jsx` sin mover la barra flotante ni alterar la dirección de `<select>` en el modal.
+- [x] **Paso 2 — Capa de servicios API:**
+  - Mapear en `frontend/src/` (reutilizando `services/http.js` y `hooks/useAuth.js`) todos los endpoints `GET` de `/api/v1/catalog/` (`/categorias/`, `/subcategorias/`, `/unidades-medida/`, `/tallas/`, `/materiales/`, `/productos/`, `/variantes/`, `/servicios/`) y todos los endpoints de `/api/v1/inventory/` (`/lotes/`, `/guias-transferencia/`, `/movimientos/`, `/niveles-minimos/`, `/alertas-stock/`, `/stocks/consolidado/`, `/valorizacion/`), con paginación de 20, decimales como `string`, resolución de locales, helpers RBAC y manejo de errores `400`/`403`/`404`/`405`.
+- [ ] **Paso 3 — Catálogo solo lectura y Pantalla Lotes (`/inventario/lotes`):**
+  - Adaptar vista principal de Inventario: pestaña *Productos* conectada a `/catalog/productos/` y `/catalog/variantes/` mostrando stock/datos por `VarianteProducto` (`sku`, `talla`, `color`, `codigo_barras`), y pestaña *Materia prima* conectada a `/catalog/materiales/` (`codigo`, `nombre`, `categoria`, `unidad_medida`, `es_continuo`, `stock_minimo_global`, sin `color`), sin escrituras contra `/catalog/`.
+  - Crear `/inventario/lotes`: listado paginado (20/pág) con filtros (`local`, `material`, `estado`, `vencimiento`: `vencido`/`vigente`/`sin_fecha`), columnas (`numero_lote`, `material_codigo` + `material_nombre`, `local_codigo`, `es_continuo`, `longitud_inicial`/`longitud_actual` solo si `es_continuo`, `costo_unitario` + `moneda`, `fecha_ingreso`, `fecha_vencimiento`/`es_vencido`, `estado`, `motivo_desperdicio` si `DESPERDICIO`), y acciones según rol:
+    - Crear lote (`POST /lotes/`)
+    - Entrada (`POST /lotes/{id}/entrada/`)
+    - Consumo (`POST /lotes/{id}/consumo/`, bloqueado si `VENCIDO` o `DESPERDICIO`)
+    - Marcar desperdicio (`POST /lotes/{id}/marcar-desperdicio/` con `motivo` obligatorio, `cantidad` obligatoria si `!es_continuo` y modal de confirmación explícita porque es irreversible y descuenta stock; solo `admin`/`gerente`)
+    - Cambiar estado (`PATCH /lotes/{id}/estado/` con `DISPONIBLE`, `CONSIGNADO`, `EN_TRANSITO`, `RESERVADO`, `DANADO`, `VENCIDO`; nunca `DESPERDICIO`; solo `admin`/`gerente`).
+- [ ] **Paso 4 — Vistas de Control, Alertas y Reportes:**
+  - `/inventario/niveles-minimos`: filtros (`local`, `material`, `producto`), alta `POST` (exactamente uno de `material` o `producto`, `cantidad_minima_alerta >= 0`), edición `PATCH` de `cantidad_minima_alerta`, baja lógica `DELETE` (solo `admin`/`gerente`).
+  - `/inventario/alertas`: lista sin paginación (`GET /alertas-stock/?local=`), columnas `alcance` (`LOCAL`/`GLOBAL`), `local` (`null` en `GLOBAL`), `tipo_item` (`MATERIAL`/`PRODUCTO`), `item`, `cantidad_disponible`, `cantidad_minima` y `faltante` (`cantidad_minima - cantidad_disponible`).
+  - `/inventario/movimientos`: solo lectura (`admin`, `gerente`, `operario`), filtros (`local`, `tipo`: `ENTRADA`/`SALIDA`/`TRANSFERENCIA`, `ordering=creado_en` o `-creado_en`), mostrar `"Sin ítem (histórico)"` cuando `tipo_item` o ítem sea `null`.
+  - `/inventario/consolidado`: solo `admin`/`gerente`, lista sin paginación (`tipo`, `item_codigo`, `item_nombre`, `cantidad_total`, `cantidad_reservada_total`).
+  - `/inventario/valorizacion`: solo `admin`/`gerente`, paginada (`local`, `material_id`, `material`, `cantidad_disponible`, `costo_promedio`, `valor_total`, `moneda: "USD"`), mostrando suma de `valor_total` en USD.
+- [ ] **Paso 5 — Pantalla Transferencias (`/inventario/transferencias`) y Cierre:**
+  - Listado paginado con filtros (`estado`: `BORRADOR`/`EN_TRANSITO`/`RECIBIDA`/`RECHAZADA`, `local_origen`, `local_destino`, `local`, `fecha_desde`, `fecha_hasta`) y columnas (`codigo_guia`, origen, destino, `estado_nombre`, `creado_en`, cantidad de `lineas` activas, `motivo_rechazo` si aplica).
+  - Crear / Editar en `BORRADOR` (`PUT`/`PATCH`): `local_origen !== local_destino`, cada línea con exactamente `lote` o `variante` (no ambos), `cantidad > 0`, `unidad_medida` obligatoria; en edición enviar `id` de líneas conservadas (omitidas se desactivan), origen/destino/código inmutables.
+  - Despachar (`POST .../despachar/`): sin body, solo en `BORRADOR`, con modal de confirmación (descuenta stock en origen -> `EN_TRANSITO`).
+  - Recibir (`POST .../recibir/`): desde `EN_TRANSITO`, recepción completa `{}` o parcial `{ cantidades: { "<linea_id>": "12.0000" } }`, mostrando `cantidad_recibida` y estado `DESVIADA` si recibió menos de lo enviado.
+  - Rechazar (`POST .../rechazar/`): `{ motivo }` obligatorio (en `BORRADOR` o `EN_TRANSITO`), mostrando y conservando `motivo_rechazo`.
+  - Navegación/menú limpio hacia todas las subvistas de Inventario según RBAC, verificación de los 17 puntos del checklist de `instrucciones-frontend-inventario.md` y ejecución de `npm run build` dentro de `frontend/`.
+
+---
+
+## 5. Bitácora de Avance
+
+### Paso 1 — Completado ✅
+**Archivos modificados:**
+- `frontend/src/features/inventario/pages/InventarioPage.jsx`
+  - Ocultado el botón `"Ajustar stock"` de la cabecera y eliminado el montaje de `ModalAjusteStock` (el archivo `ModalAjusteStock.jsx` permanece intacto en el repositorio para Auditoría).
+  - Agregada prop `key` en `<ModalProducto>` al abrir para garantizar la preselección automática del tipo de ítem (`PRODUCTO` / `MATERIAL`) según la pestaña activa.
+- `frontend/src/features/inventario/components/ModalProducto.jsx`
+  - Vueltos opcionales `descripcion` y `color` en el esquema Zod (sin `min(...)` obligatorio ni asterisco `<Requerido />` ni atributo `required`), evitando bordes rojos de error cuando quedan vacíos.
+  - Conservado el modal compartido con `tipoInicial` preseleccionado desde la pestaña activa.
+- `frontend/src/features/inventario/components/FiltrosInventario.jsx`
+  - Agregada etiqueta `<label htmlFor={idBusqueda}>Buscar</label>` visible encima del input de búsqueda, igualando el estilo de *Categoría* y *Color*.
+  - Alineados vertical y horizontalmente todos los controles (`h-9` + `items-end`) dentro del mismo contenedor flotante actual.
+- `frontend/src/features/inventario/components/ColorDot.jsx`
+  - Manejo seguro cuando `nombre` está vacío (`"—"` sin punto de color).
+- `frontend/src/features/inventario/components/TablaInventario.jsx`
+  - Respaldo visual `"—"` cuando `item.descripcion` está vacío.
+- `frontend/src/features/inventario/api/mockData.js`
+  - Filtrado de valores vacíos en `categoriasUnicas()` y `coloresUnicos()` para evitar opciones en blanco en los selectores.
+- `frontend/src/features/inventario/hooks/useInventario.js`
+  - Manejo seguro de `descripcion` vacía en el filtro de búsqueda y en los mensajes toast de creación/edición/eliminación.
+
+**Verificación tras Paso 1:**
+- `npm --prefix frontend run lint` (`oxlint`): `0` errores (`2` avisos preexistentes de React Compiler por `watch()` de React Hook Form).
+- `npm --prefix frontend run build` (`vite build`): `274` módulos transformados, `0` errores (`InventarioPage`: `33.15 kB`).
+
+### Paso 2 — Completado ✅
+
+**Archivos creados:**
+- `frontend/src/services/errores.js`
+  - `ErrorApi` con `status`, `codigo`, `detalle`, `datos` y `causa`.
+  - `normalizarErrorApi()` / `peticion()`: `400` conserva el `detail` del backend; `403` → `"No tiene permisos para esta operación"`; `404` → recurso inexistente; `405` → `"Operación no permitida."`; sin respuesta → error de conexión.
+  - `manejarErrorHttp()` con callbacks `al400` / `al403` / `al404` / `al405` / `alError` y `accionRecomendada()` (mostrar, ocultar acción, limpiar filtro, deshabilitar). No reintenta automáticamente.
+- `frontend/src/utils/paginacion.js`
+  - `TAMANO_PAGINA = 20`, `parametrosPagina()` (`page`, `page_size`).
+  - `normalizarPagina()` (`count`, `next`, `previous`, `results`, `pagina`, `totalPaginas`, `tieneSiguiente`, `tieneAnterior`) y `extraerResultados()` para listas sin paginar.
+- `frontend/src/utils/consulta.js`
+  - `limpiarParametros()`: descarta `""`, `null` y `undefined` sin perder `0`/`false`.
+- `frontend/src/utils/decimales.js`
+  - `sumarDecimales()`, `redondearDecimal()`, `sumarCantidades()` y `esDecimalString()` con `BigInt` escalado; no se usa `Number()` para montos.
+- `frontend/src/utils/rbac.js`
+  - `ROLES`, `ACCIONES`, `puede()`, `permisosDe()`, `accionesDe()`, `esAdminOGerente()` y `esSoloLectura()` con la matriz acordada:
+    - `vendedor`: lectura de Catálogo, Lotes, Transferencias, Stock, Niveles mínimos y Alertas (sin Movimientos ni Consolidado/Valorización).
+    - `operario`: Lotes (crear/entrada/consumo), Transferencias (crear/editar/despachar/recibir/rechazar), Movimientos, Niveles mínimos y Alertas; sin desperdicio/estado ni Consolidado/Valorización.
+    - `admin` / `gerente`: todas las acciones.
+- `frontend/src/hooks/usePermisos.js`
+  - Hook sobre `useAuth` que expone `{ rol, puede, ACCIONES, esAdminOGerente, esSoloLectura, … }`.
+- `frontend/src/services/locales.js`
+  - `resolverLocales()`: local del usuario (`local` / `local_info`) + maestro `GET /core/locales/` si está disponible + extracción de pares únicos `{ id, codigo, nombre }` desde `/inventory/lotes/`, `/inventory/guias-transferencia/` y `/inventory/niveles-minimos/` como respaldo.
+  - `extraerLocalesDeRegistros()`, `etiquetaLocal()`, `opcionesLocales()` (`{ valor, etiqueta }`), `invalidarCacheLocales()`.
+- `frontend/src/features/catalogo/api/catalogoService.js`
+  - Capa **solo `GET`** para `/catalog/categorias/`, `/subcategorias/`, `/unidades-medida/`, `/tallas/`, `/materiales/`, `/productos/`, `/variantes/` y `/servicios/`.
+  - Wrappers paginados (`listarCategorias()`, `listarMateriales()`, `listarVariantes()`, etc.) y `cargarCatalogosBase()` para los selectores.
+- `frontend/src/features/inventario/api/inventarioService.js` (reescrito)
+  - Lotes: `listarLotes`, `obtenerLote`, `crearLote`, `registrarEntradaLote`, `registrarConsumoLote`, `marcarDesperdicioLote` y `cambiarEstadoLote` (`PATCH …/estado/`, nunca `DESPERDICIO`).
+  - Guías: `listarGuiasTransferencia`, `obtenerGuiaTransferencia`, `crearGuiaTransferencia`, `actualizarGuiaTransferencia` (`PUT`/`PATCH`), `despacharGuiaTransferencia`, `recibirGuiaTransferencia` (completa o `{ cantidades }`) y `rechazarGuiaTransferencia` (sin `DELETE`).
+  - `listarMovimientos` (solo lectura, `ordering` por defecto `-creado_en`).
+  - `listarNivelesMinimos`, `crearNivelMinimo`, `actualizarNivelMinimo`, `eliminarNivelMinimo`.
+  - `listarAlertasStock` y `listarStocksConsolidado` devuelven **lista simple** (sin paginación).
+  - `listarValorizacion` paginada y `totalValorizacionUSD()` con suma decimal segura.
+  - Cantidades y montos se envían como `string`; validaciones locales de guía (origen ≠ destino, línea con exactamente `lote` o `variante`, `cantidad > 0`, `unidad_medida` obligatoria), desperdicio (`motivo` obligatorio) y niveles mínimos (exactamente un `material` o `producto`).
+
+**Archivos modificados:**
+- `frontend/src/features/inventario/api/inventarioLegacyService.js` (renombrado desde `inventarioService.js`)
+  - Eliminadas todas las referencias a `/inventory/items/` y al ajuste manual de stock (`/ajustar-stock/`).
+  - Queda solo como compatibilidad mock temporal para `InventarioPage` hasta el Paso 3; no ejecuta HTTP.
+- `frontend/src/features/inventario/hooks/useInventario.js`
+  - Importa `inventarioLegacyService`; eliminados `abrirAjuste`, `ajustarStock` y el estado de modal `"ajuste"`.
+- `frontend/src/features/inventario/api/mockData.js`
+  - Comentario actualizado para indicar que solo lo usa el servicio legacy.
+
+**Verificación tras Paso 2:**
+- `node --check` sobre los 11 archivos JS nuevos/reescritos: sin errores de sintaxis.
+- Smoke build SSR de la capa de servicios (16 módulos, importando catálogo, inventario, locales, RBAC, paginación, decimales y errores): sin errores de resolución.
+- Pruebas de lógica ejecutadas (22 comprobaciones): suma decimal `0.1 + 0.2 = "0.30"`, paginación DRF, proyección `page`, RBAC por rol, mensajes `400/403/405`, totales de valorización y resolución de locales: todas OK.
+- `npm --prefix frontend run lint` (`oxlint`): `0` errores (`2` avisos preexistentes de React Compiler por `watch()` de React Hook Form).
+- `npm --prefix frontend run build` (`vite build`): `274` módulos transformados, `0` errores (`InventarioPage`: `32.34 kB`).

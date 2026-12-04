@@ -96,7 +96,7 @@ export function TablaInventario({
 
                   {/* Descripción */}
                   <td className={`${td} font-medium max-w-[220px] truncate`}>
-                    {item.descripcion}
+                    {item.descripcion || "—"}
                   </td>
 
                   {/* Categoría */}

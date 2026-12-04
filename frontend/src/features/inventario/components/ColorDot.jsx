@@ -6,9 +6,13 @@
  *   nombre : string — nombre legible (ej. "Rojo")
  *
  * El punto tiene un borde sutil para que colores muy claros (blanco)
- * sean visibles sobre fondo blanco.
+ * sean visibles sobre fondo blanco. Si no hay color definido, muestra "—".
  */
 export function ColorDot({ hex, nombre }) {
+  if (!nombre) {
+    return <span className="text-texto-secundario">—</span>;
+  }
+
   return (
     <span className="flex items-center gap-2">
       <span
@@ -16,7 +20,7 @@ export function ColorDot({ hex, nombre }) {
         style={{ backgroundColor: hex ?? "#E5E7EB" }}
         aria-hidden="true"
       />
-      <span>{nombre ?? "—"}</span>
+      <span>{nombre}</span>
     </span>
   );
 }

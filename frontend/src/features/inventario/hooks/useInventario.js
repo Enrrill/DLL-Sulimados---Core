@@ -5,19 +5,19 @@
  *   - Pestaña activa (productos / materiales).
  *   - Filtros: búsqueda, categoría, color, soloSinStock.
  *   - Paginación.
- *   - Modal activo: "nuevo" | "editar" | "ajuste" | "confirmarEliminar" | null.
+ *   - Modal activo: "nuevo" | "editar" | "confirmarEliminar" | null.
  *   - Ítem seleccionado para editar o eliminar.
- *   - CRUD y ajuste de stock delegados a `api/inventarioService.js`.
- *   - Notificaciones toast de éxito/error al crear, editar, ajustar o eliminar.
+ *   - CRUD temporal delegado a `api/inventarioLegacyService.js` (solo mock).
+ *   - Notificaciones toast de éxito/error al crear, editar o eliminar.
  *
- * El servicio conserva los datos de prueba en memoria hasta que el backend
- * publique los endpoints; este hook no cambia al conectar la API.
+ * La API real de inventario (lotes, transferencias, movimientos) vive en
+ * `api/inventarioService.js`. El ajuste manual de stock por producto ya no
+ * forma parte del contrato y se eliminó de este hook.
  */
 
 import { useEffect, useMemo, useState } from "react";
 import { useAviso } from "../../../hooks/useAviso";
-import { cantidad as formatoCantidad } from "../../../utils/formato";
-import * as inventarioService from "../api/inventarioService";
+import * as inventarioService from "../api/inventarioLegacyService";
 import { categoriasUnicas, coloresUnicos } from "../api/mockData";
 
 const POR_PAGINA = 10;
@@ -72,7 +72,7 @@ export function useInventario() {
   const [pagina, setPagina] = useState(1);
 
   /* ── Modales ── */
-  const [modal,          setModal]          = useState(null); // "nuevo" | "editar" | "ajuste" | "confirmarEliminar"
+  const [modal,          setModal]          = useState(null); // "nuevo" | "editar" | "confirmarEliminar"
   const [itemSeleccionado, setItemSeleccionado] = useState(null);
 
   /* ── Datos de la pestaña activa ── */
@@ -92,7 +92,7 @@ export function useInventario() {
   const itemsFiltrados = useMemo(() => {
     const q = busqueda.toLowerCase().trim();
     return itemsBase.filter((item) => {
-      if (q && !item.descripcion.toLowerCase().includes(q))   return false;
+      if (q && !(item.descripcion ?? "").toLowerCase().includes(q)) return false;
       if (categoria && item.categoria !== categoria)           return false;
       if (color && item.color !== color)                       return false;
       if (soloSinStock && Number(item.cantidad) !== 0)         return false;
@@ -126,11 +126,6 @@ export function useInventario() {
   function abrirEditar(item) {
     setItemSeleccionado(item);
     setModal("editar");
-  }
-
-  function abrirAjuste() {
-    setItemSeleccionado(null);
-    setModal("ajuste");
   }
 
   function abrirConfirmarEliminar(item) {
@@ -169,9 +164,12 @@ export function useInventario() {
       setSoloSinStock(false);
       setPagina(Math.max(1, Math.ceil(totalDestino / POR_PAGINA)));
 
-      mostrarAviso(`"${nuevo.descripcion}" se agregó al inventario.`, {
-        tono: "exito",
-      });
+      mostrarAviso(
+        `"${nuevo.descripcion || "Ítem sin descripción"}" se agregó al inventario.`,
+        {
+          tono: "exito",
+        }
+      );
       cerrarModal();
     } catch (error) {
       mostrarAviso(
@@ -200,9 +198,12 @@ export function useInventario() {
         )
       );
 
-      mostrarAviso(`"${actualizado.descripcion}" se actualizó correctamente.`, {
-        tono: "exito",
-      });
+      mostrarAviso(
+        `"${actualizado.descripcion || "Ítem sin descripción"}" se actualizó correctamente.`,
+        {
+          tono: "exito",
+        }
+      );
       cerrarModal();
     } catch (error) {
       mostrarAviso(error?.message ?? "No se pudo actualizar el ítem.", {
@@ -224,7 +225,7 @@ export function useInventario() {
       const eliminado = await inventarioService.eliminarItem(id);
       const tipoObjetivo = eliminado?.tipo ?? objetivo?.tipo ?? pestana;
       const descripcionObjetivo =
-        eliminado?.descripcion ?? objetivo?.descripcion ?? "El ítem";
+        eliminado?.descripcion || objetivo?.descripcion || "El ítem";
 
       setterDe(tipoObjetivo)((prev) =>
         prev.filter((item) => Number(item.id) !== Number(id))
@@ -236,40 +237,6 @@ export function useInventario() {
       cerrarModal();
     } catch (error) {
       mostrarAviso(error?.message ?? "No se pudo eliminar el ítem.", {
-        tono: "peligro",
-      });
-    }
-  }
-
-  /**
-   * Ajusta el stock de un ítem (suma o resta).
-   * @param {number} id
-   * @param {number} delta  — positivo = entrada, negativo = salida
-   * @param {string} motivo — motivo del movimiento
-   */
-  async function ajustarStock(id, delta, motivo) {
-    try {
-      const actualizado = await inventarioService.ajustarStock(
-        id,
-        delta,
-        motivo
-      );
-
-      setterDe(actualizado.tipo)((prev) =>
-        prev.map((item) =>
-          Number(item.id) === Number(actualizado.id) ? actualizado : item
-        )
-      );
-
-      mostrarAviso(
-        `${delta > 0 ? "Entrada" : "Salida"} de ${formatoCantidad(
-          Math.abs(delta)
-        )} ${actualizado.unidad_medida} · ${motivo} · "${actualizado.descripcion}".`,
-        { tono: "exito", duracion: 3400 }
-      );
-      cerrarModal();
-    } catch (error) {
-      mostrarAviso(error?.message ?? "No se pudo ajustar el stock.", {
         tono: "peligro",
       });
     }
@@ -302,13 +269,11 @@ export function useInventario() {
     itemSeleccionado,
     abrirNuevo,
     abrirEditar,
-    abrirAjuste,
     abrirConfirmarEliminar,
     cerrarModal,
-    /* CRUD */
+    /* CRUD temporal (mock) */
     crearItem,
     editarItem,
     eliminarItem,
-    ajustarStock,
   };
 }

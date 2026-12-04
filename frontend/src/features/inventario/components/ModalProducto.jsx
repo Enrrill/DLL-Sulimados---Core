@@ -6,8 +6,8 @@
  *   - "editar" : precarga el ítem seleccionado y guarda los cambios.
  *
  * Validaciones (Zod + React Hook Form):
- *   - Descripción obligatoria (mínimo 2 caracteres).
- *   - Tipo, categoría, color y unidad de medida obligatorios.
+ *   - Tipo, categoría y unidad de medida obligatorios.
+ *   - Descripción y color opcionales.
  *   - Cantidad, stock mínimo y precio numéricos y no negativos.
  *   - La categoría debe pertenecer al tipo de ítem elegido.
  *
@@ -56,10 +56,9 @@ const crearEsquemaProducto = (categoriaOriginal) =>
       descripcion: z
         .string()
         .trim()
-        .min(2, "Escribe una descripción de al menos 2 caracteres.")
         .max(120, "La descripción no puede superar los 120 caracteres."),
       categoria: z.string().min(1, "Selecciona una categoría."),
-      color: z.string().min(1, "Selecciona un color."),
+      color: z.string(),
       cantidad: numeroRequerido(
         "Ingresa la cantidad inicial.",
         "La cantidad no puede ser negativa."
@@ -193,16 +192,19 @@ export function ModalProducto({
   }
 
   function enviar(datos) {
+    const colorElegido = (datos.color ?? "").trim();
     onGuardar({
       ...datos,
-      descripcion: datos.descripcion.trim(),
+      descripcion: (datos.descripcion ?? "").trim(),
+      color: colorElegido,
       cantidad: Number(datos.cantidad),
       stock_minimo: Number(datos.stock_minimo),
       precio: Number(datos.precio).toFixed(2),
-      color_hex:
-        esEdicion && item?.color === datos.color
+      color_hex: colorElegido
+        ? esEdicion && item?.color === colorElegido
           ? item.color_hex
-          : hexDeColor(datos.color),
+          : hexDeColor(colorElegido)
+        : null,
     });
   }
 
@@ -264,18 +266,12 @@ export function ModalProducto({
           />
         )}
 
-        {/* ── Descripción ──────────────────────────────────────────── */}
+        {/* ── Descripción (opcional) ───────────────────────────────── */}
         <TextField
-          label={
-            <>
-              Descripción
-              <Requerido />
-            </>
-          }
+          label="Descripción"
           type="text"
-          placeholder="Ej. Taza personalizada 11 oz"
+          placeholder="Ej. Taza personalizada 11 oz (opcional)"
           autoComplete="off"
-          required
           error={errors.descripcion?.message}
           autoFocus
           {...register("descripcion")}
@@ -297,21 +293,18 @@ export function ModalProducto({
           />
 
           <CampoSelect
-            label={
-              <>
-                Color
-                <Requerido />
-              </>
-            }
+            label="Color"
             opciones={opcionesColor}
-            placeholder="Selecciona un color"
+            placeholder="Selecciona un color (opcional)"
             error={errors.color?.message}
             labelAside={
-              <span
-                className="inline-block size-3 rounded-full border border-borde"
-                style={{ backgroundColor: hexDeColor(color) }}
-                aria-hidden="true"
-              />
+              color ? (
+                <span
+                  className="inline-block size-3 rounded-full border border-borde"
+                  style={{ backgroundColor: hexDeColor(color) }}
+                  aria-hidden="true"
+                />
+              ) : null
             }
             {...register("color")}
           />

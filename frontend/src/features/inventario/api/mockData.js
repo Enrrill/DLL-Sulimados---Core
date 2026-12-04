@@ -14,10 +14,9 @@
  *   precio        : string   — precio unitario en USD (DecimalField → string)
  *   activo        : boolean
  *
- * IMPORTANTE: Este archivo es temporal. `inventarioService.js` lo usa como
- * almacén en memoria mientras el backend no publique los endpoints; cuando
- * eso ocurra, el servicio pasará a llamar a la API de Django y este archivo
- * se retirará.
+ * IMPORTANTE: Este archivo es temporal. `inventarioLegacyService.js` lo usa como
+ * almacén en memoria para la vista anterior; cuando el Paso 3 migre la pantalla
+ * a catálogo + variantes, este archivo se retirará.
  */
 
 export const PRODUCTOS_MOCK = [
@@ -327,8 +326,8 @@ export const MATERIALES_MOCK = [
 
 /** Categorías únicas extraídas dinámicamente del mock — útil para el filtro. */
 export const categoriasUnicas = (items) =>
-  [...new Set(items.map((i) => i.categoria))].sort();
+  [...new Set(items.map((i) => i.categoria).filter(Boolean))].sort();
 
 /** Colores únicos extraídos dinámicamente del mock — útil para el filtro. */
 export const coloresUnicos = (items) =>
-  [...new Set(items.map((i) => i.color))].sort();
+  [...new Set(items.map((i) => i.color).filter(Boolean))].sort();
