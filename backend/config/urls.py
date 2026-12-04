@@ -12,9 +12,21 @@ from rest_framework_simplejwt.views import (
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    # JWT Authentication
-    path("api/v1/auth/token/", TokenObtainPairView.as_view(), name="token_obtain_pair"),
-    path("api/v1/auth/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
+    path(
+        "api/v1/auth/token/",
+        TokenObtainPairView.as_view(),
+        name="token_obtain_pair",
+    ),
+    path(
+        "api/v1/auth/token/refresh/",
+        TokenRefreshView.as_view(),
+        name="token_refresh",
+    ),
+    path(
+        "api/v1/auth/token/logout/",
+        TokenBlacklistView.as_view(),
+        name="token_blacklist",
+    ),
     # Core API
     # Apps de negocio
     path("api/v1/catalog/", include("backend.apps.catalog.urls")),
@@ -27,10 +39,6 @@ urlpatterns = [
     path("api/v1/documents/", include("backend.apps.documents.urls")),
     path("api/v1/reports/", include("backend.apps.reports.urls")),
     path("api/v1/audit/", include("backend.apps.audit.urls")),
-    path("api/v1/auth/token/logout/",
-        TokenBlacklistView.as_view(),
-        name = "token_blacklist",
-        ),
     path("api/v1/core/", include("backend.apps.core.urls")),
 ]
 
