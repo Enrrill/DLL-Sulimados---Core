@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 
 const PESTANAS = [
 { label: "Ventas", to: "/ventas/listado" },
@@ -6,6 +6,10 @@ const PESTANAS = [
 ];
 
 export function VentasLayout() {
+const { pathname } = useLocation();
+const enFormulario =
+    pathname.includes("/nuevo") || pathname.includes("/editar");
+
 return (
     <div className="space-y-6">
       {/* Encabezado del módulo */}
@@ -17,12 +21,14 @@ return (
         </p>
         </div>
 
+        {!enFormulario && (
         <Link
-        to="/ventas/nuevo"
-        className="inline-flex items-center gap-2 rounded-[var(--radius-campo)] bg-marca px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-marca-hover"
+            to="/ventas/nuevo"
+            className="inline-flex items-center gap-2 rounded-[var(--radius-campo)] bg-marca px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-marca-hover"
         >
-        <span>+ Nuevo pedido</span>
+            <span>+ Nuevo pedido</span>
         </Link>
+        )}
     </div>
 
       {/* Barra de pestañas */}
@@ -46,7 +52,6 @@ return (
         </nav>
     </div>
 
-      {/* Aqui se carga la pestaña activa (Daniel, Darwin o Yoselin) */}
     <Outlet />
     </div>
 );

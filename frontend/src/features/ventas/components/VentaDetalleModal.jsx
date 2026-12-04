@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { TASA_CAMBIO_DEFAULT } from "../api/pedidosApi";
 
 const ESTILOS_ESTADO = {
@@ -32,14 +33,43 @@ function formatBsAmount(amountUsd, exchangeRate) {
  * @returns {Array<Object>} Arreglo normalizado de lineas de productos.
  */
 function buildSaleLines(sale) {
-  if (Array.isArray(sale.lineas) && sale.lineas.length > 0) {
-    return sale.lineas;
+  const sourceLines =
+    Array.isArray(sale.lineas_pedido) && sale.lineas_pedido.length > 0
+      ? sale.lineas_pedido
+      : Array.isArray(sale.lineas) && sale.lineas.length > 0
+        ? sale.lineas
+        : null;
+
+  if (sourceLines) {
+    return sourceLines.map((item, idx) => {
+      const cantidad = Number(item.cantidad || 1);
+      const precioUnit = Number(
+        item.precio_unitario_usd ?? item.precio_unitario ?? 0
+      );
+      const nombreBase =
+        item.descripcion ||
+        item.producto_nombre ||
+        item.nombre ||
+        "Producto / Servicio";
+      const descripcion = item.medida_talla
+        ? `${nombreBase} (${item.medida_talla})`
+        : nombreBase;
+
+      return {
+        id: item.id || idx + 1,
+        descripcion,
+        cantidad,
+        precio_unitario_usd: precioUnit,
+        subtotal_usd: Number(item.subtotal_usd ?? precioUnit * cantidad),
+      };
+    });
   }
 
   return [
     {
       id: 1,
-      descripcion: sale.resumen_productos || "Servicio de sublimación personalizado",
+      descripcion:
+        sale.resumen_productos || "Servicio de sublimación personalizado",
       cantidad: 1,
       precio_unitario_usd: Number(sale.monto_total_usd || 0),
       subtotal_usd: Number(sale.monto_total_usd || 0),
@@ -48,19 +78,47 @@ function buildSaleLines(sale) {
 }
 
 /**
- * Modal de detalle financiero y operativo de una venta o pedido registrado.
+ * Modal de detalle financiero y comprobante imprimible de una venta registrada.
  *
  * @param {Object} props - Propiedades del componente.
  * @param {Object|null} props.venta - Registro de venta seleccionado para visualizar.
  * @param {number} [props.tasa_cambio=TASA_CAMBIO_DEFAULT] - Tasa del dia para conversion USD/Bs.
+ * @param {boolean} [props.autoImprimir=false] - Si es true, abre la ventana de impresion automaticamente.
  * @param {Function} props.onClose - Funcion para cerrar el modal.
  * @returns {JSX.Element|null} Ventana modal con desglose completo o null si esta cerrada.
  */
 export function VentaDetalleModal({
   venta,
   tasa_cambio = TASA_CAMBIO_DEFAULT,
+  autoImprimir = false,
   onClose,
 }) {
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!venta || !autoImprimir) return;
+
+    const handleAfterPrint = () => {
+      if (typeof onCloseRef.current === "function") {
+        onCloseRef.current();
+      }
+    };
+
+    window.addEventListener("afterprint", handleAfterPrint);
+    const timer = setTimeout(() => {
+      window.print();
+    }, 150);
+
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("afterprint", handleAfterPrint);
+    };
+  }, [venta, autoImprimir]);
+
   if (!venta) return null;
 
   const estadoInfo = ESTILOS_ESTADO[venta.estado] || {
@@ -84,12 +142,28 @@ export function VentaDetalleModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs print:block print:bg-white print:p-6 print:backdrop-blur-none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-detalle-titulo"
     >
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-xl">
+      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 shadow-xl print:max-h-none print:max-w-none print:overflow-visible print:rounded-none print:border-0 print:p-0 print:shadow-none">
+        {/* Membrete oficial visible solo en la impresion */}
+        <div className="mb-5 hidden items-center justify-between border-b-2 border-gray-900 pb-3 print:flex">
+          <div>
+            <p className="text-lg font-bold tracking-tight text-gray-900">
+              DLL Sublimados
+            </p>
+            <p className="text-xs text-gray-500">
+              Comprobante de Venta y Pedido
+            </p>
+          </div>
+          <div className="text-right text-xs text-gray-600">
+            <p className="font-semibold text-gray-900">N° #{venta.codigo}</p>
+            <p>Emitido: {venta.fecha_creacion || "Sin fecha"}</p>
+          </div>
+        </div>
+
         {/* Cabecera del modal */}
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 pb-4">
           <div>
@@ -115,7 +189,7 @@ export function VentaDetalleModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700"
+            className="rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 print:hidden"
             aria-label="Cerrar detalle"
           >
             ✕
@@ -131,13 +205,21 @@ export function VentaDetalleModal({
         )}
 
         {/* Informacion del cliente y pago */}
-        <div className="mt-4 grid grid-cols-1 gap-3 rounded-xl bg-gray-50 p-4 sm:grid-cols-3">
+        <div className="mt-4 grid grid-cols-1 gap-3 rounded-xl bg-gray-50 p-4 sm:grid-cols-2 md:grid-cols-4 print:grid-cols-4 print:border print:border-gray-200 print:bg-white">
           <div>
             <p className="text-[11px] font-medium uppercase tracking-wide text-gray-400">
               Cliente
             </p>
             <p className="mt-0.5 text-sm font-semibold text-gray-900">
               {venta.cliente_nombre}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] font-medium uppercase tracking-wide text-gray-400">
+              CI / RIF
+            </p>
+            <p className="mt-0.5 text-sm font-medium text-gray-700">
+              {venta.cliente_documento || "No registrado"}
             </p>
           </div>
           <div>
@@ -205,7 +287,7 @@ export function VentaDetalleModal({
         </div>
 
         {/* Desglose financiero en doble moneda */}
-        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3 print:grid-cols-3">
           <div className="rounded-xl border border-gray-200 p-3.5">
             <p className="text-xs font-medium text-gray-500">Monto Total</p>
             <p className="mt-1 text-lg font-bold text-gray-900">
@@ -229,30 +311,26 @@ export function VentaDetalleModal({
           </div>
 
           <div
-            className={`rounded-xl border p-3.5 ${
-              saldoUsd > 0
+            className={`rounded-xl border p-3.5 ${saldoUsd > 0
                 ? "border-amber-200 bg-amber-50/60"
                 : "border-gray-200 bg-gray-50"
-            }`}
+              }`}
           >
             <p
-              className={`text-xs font-medium ${
-                saldoUsd > 0 ? "text-amber-800" : "text-gray-500"
-              }`}
+              className={`text-xs font-medium ${saldoUsd > 0 ? "text-amber-800" : "text-gray-500"
+                }`}
             >
               Saldo Pendiente
             </p>
             <p
-              className={`mt-1 text-lg font-bold ${
-                saldoUsd > 0 ? "text-amber-900" : "text-gray-800"
-              }`}
+              className={`mt-1 text-lg font-bold ${saldoUsd > 0 ? "text-amber-900" : "text-gray-800"
+                }`}
             >
               $ {saldoUsd.toFixed(2)}
             </p>
             <p
-              className={`text-xs ${
-                saldoUsd > 0 ? "text-amber-700" : "text-gray-500"
-              }`}
+              className={`text-xs ${saldoUsd > 0 ? "text-amber-700" : "text-gray-500"
+                }`}
             >
               {formatBsAmount(saldoUsd, tasa_cambio)} Bs.
             </p>
@@ -261,10 +339,10 @@ export function VentaDetalleModal({
 
         {/* Pie del modal con tasa aplicada y acciones */}
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
-          <span className="text-xs text-gray-400">
+          <span className="text-xs text-gray-400 print:text-gray-600">
             Tasa aplicada: {Number(tasa_cambio).toFixed(2)} Bs./USD
           </span>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 print:hidden">
             <button
               type="button"
               onClick={handlePrintDocument}
@@ -281,6 +359,11 @@ export function VentaDetalleModal({
             </button>
           </div>
         </div>
+
+        {/* Nota de cierre visible solo al imprimir */}
+        <p className="mt-6 hidden text-center text-[11px] text-gray-500 print:block">
+          Gracias por su compra · DLL Sublimados — Comprobante no fiscal
+        </p>
       </div>
     </div>
   );

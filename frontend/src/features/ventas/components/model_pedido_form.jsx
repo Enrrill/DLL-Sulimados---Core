@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { LineaPedido, PedidoVenta } from '../models/PedidoVentaModel';
 
 /**
@@ -45,19 +45,25 @@ export default function ModalPedidoForm({
   pedido_inicial = null,
   tasa_cambio = 0
 }) {
-  const [pedido_model, setPedidoModel] = useState(() => new PedidoVenta());
+  const [prev_open, setPrevOpen] = useState(is_open);
+  const [prev_inicial, setPrevInicial] = useState(pedido_inicial);
+  const [pedido_model, setPedidoModel] = useState(
+    () => new PedidoVenta(pedido_inicial || {})
+  );
   const [errores, setErrores] = useState({});
   const [guardando, setGuardando] = useState(false);
   const [error_guardado, setErrorGuardado] = useState('');
 
-  useEffect(() => {
-    if (is_open) {
-      setPedidoModel(new PedidoVenta(pedido_inicial || {}));
-      setErrores({});
-      setGuardando(false);
-      setErrorGuardado('');
-    }
-  }, [is_open, pedido_inicial]);
+  if (is_open && (!prev_open || prev_inicial !== pedido_inicial)) {
+    setPrevOpen(is_open);
+    setPrevInicial(pedido_inicial);
+    setPedidoModel(new PedidoVenta(pedido_inicial || {}));
+    setErrores({});
+    setGuardando(false);
+    setErrorGuardado('');
+  } else if (!is_open && prev_open) {
+    setPrevOpen(false);
+  }
 
   if (!is_open) {
     return null;
@@ -518,7 +524,7 @@ export default function ModalPedidoForm({
               )}
             </div>
 
-            <div className="flex flex-col justify-center space-y-1 text-right text-sm">
+            <div className="  flex flex-col justify-center space-y-1 text-right text-sm">
               <div className="text-slate-600">
                 Monto total:{' '}
                 <span className="font-semibold text-slate-900">

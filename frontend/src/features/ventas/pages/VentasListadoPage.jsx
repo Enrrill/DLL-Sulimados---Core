@@ -69,10 +69,10 @@ export function VentasListadoPage({ tasa_cambio = TASA_CAMBIO_DEFAULT }) {
   const [filtroTipoPago, setFiltroTipoPago] = useState("todos");
   const [filtroFecha, setFiltroFecha] = useState("");
   const [ventaSeleccionada, setVentaSeleccionada] = useState(null);
+  const [autoImprimir, setAutoImprimir] = useState(false);
 
   useEffect(() => {
     let activo = true;
-    setCargando(true);
     obtenerVentas()
       .then((datos) => {
         if (activo && Array.isArray(datos)) {
@@ -132,12 +132,24 @@ export function VentasListadoPage({ tasa_cambio = TASA_CAMBIO_DEFAULT }) {
   };
 
   /**
-   * Abre el modal de detalle para visualizar o imprimir la venta seleccionada.
+   * Abre el modal de detalle para visualizar la venta seleccionada.
    *
    * @param {Object} venta - Registro de venta a inspeccionar.
    * @returns {void}
    */
   const handleOpenDetail = (venta) => {
+    setAutoImprimir(false);
+    setVentaSeleccionada(venta);
+  };
+
+  /**
+   * Abre el comprobante de la venta y dispara la impresion directamente.
+   *
+   * @param {Object} venta - Registro de venta a imprimir.
+   * @returns {void}
+   */
+  const handlePrintSale = (venta) => {
+    setAutoImprimir(true);
     setVentaSeleccionada(venta);
   };
 
@@ -368,7 +380,7 @@ export function VentasListadoPage({ tasa_cambio = TASA_CAMBIO_DEFAULT }) {
 
                           <button
                             type="button"
-                            onClick={() => handleOpenDetail(venta)}
+                            onClick={() => handlePrintSale(venta)}
                             className="flex flex-col items-center gap-0.5 text-gray-600 transition hover:text-purple-700"
                             title="Imprimir comprobante"
                           >
@@ -390,7 +402,11 @@ export function VentasListadoPage({ tasa_cambio = TASA_CAMBIO_DEFAULT }) {
       <VentaDetalleModal
         venta={ventaSeleccionada}
         tasa_cambio={tasa_cambio}
-        onClose={() => setVentaSeleccionada(null)}
+        autoImprimir={autoImprimir}
+        onClose={() => {
+          setVentaSeleccionada(null);
+          setAutoImprimir(false);
+        }}
       />
     </section>
   );

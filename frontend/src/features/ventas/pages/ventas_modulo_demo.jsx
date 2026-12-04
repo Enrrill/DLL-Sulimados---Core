@@ -6,7 +6,7 @@ import DocumentoImprimibleView from './documento_imprimible_view';
  * Contenedor de integracion para probar el flujo de crear/editar pedidos y ver documentos imprimibles.
  * @returns {JSX.Element} Vista de prueba y conexion de los componentes de pedidos.
  */
-export default function ventasmodulodemo() {
+export default function VentasModuloDemo() {
   const [pedidos_lista, setPedidosLista] = useState([]);
   const [modal_abierto, setModalAbierto] = useState(false);
   const [pedido_en_edicion, setPedidoEnEdicion] = useState(null);

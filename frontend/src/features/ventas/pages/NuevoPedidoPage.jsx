@@ -1,15 +1,88 @@
-import { useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import ModalPedidoForm from "../components/model_pedido_form";
 import DocumentoImprimibleView from "./documento_imprimible_view";
+import { TASA_CAMBIO_DEFAULT } from "../api/pedidosApi";
+
+function normalizarFechaInput(fecha) {
+  if (!fecha || typeof fecha !== "string") return "";
+  const limpia = fecha.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(limpia)) return limpia;
+
+  const partes = limpia.split("/");
+  if (partes.length === 3) {
+    const [dia, mes, anio] = partes;
+    return `${anio}-${mes.padStart(2, "0")}-${dia.padStart(2, "0")}`;
+  }
+  if (partes.length === 2) {
+    const [dia, mes] = partes;
+    const anioActual = new Date().getFullYear();
+    return `${anioActual}-${mes.padStart(2, "0")}-${dia.padStart(2, "0")}`;
+  }
+  return "";
+}
+
+function normalizarPedidoParaFormulario(pedido) {
+  if (!pedido) return null;
+
+  const lineas =
+    Array.isArray(pedido.lineas_pedido) && pedido.lineas_pedido.length > 0
+      ? pedido.lineas_pedido
+      : pedido.resumen_productos || pedido.monto_total_usd
+        ? [
+            {
+              producto_nombre: pedido.resumen_productos || "Pedido general",
+              medida_talla: "Única",
+              cantidad: 1,
+              precio_unitario: Number(pedido.monto_total_usd || 0),
+            },
+          ]
+        : undefined;
+
+  const tipoCobroNormalizado =
+    pedido.tipo_cobro ||
+    (String(pedido.tipo_pago || "").toLowerCase() === "contado"
+      ? "contado"
+      : "abono");
+
+  return {
+    ...pedido,
+    codigo_pedido:
+      pedido.codigo_pedido || (pedido.codigo ? `PED-${pedido.codigo}` : undefined),
+    cliente_nombre: pedido.cliente_nombre || "",
+    cliente_documento: pedido.cliente_documento || "",
+    cliente_telefono: pedido.cliente_telefono || "",
+    fecha_entrega:
+      normalizarFechaInput(pedido.fecha_entrega) ||
+      normalizarFechaInput(pedido.fecha_creacion),
+    moneda: pedido.moneda || "USD",
+    tipo_cobro: tipoCobroNormalizado,
+    adelanto: pedido.adelanto ?? pedido.adelanto_usd ?? 0,
+    estado: pedido.estado || "cotizado",
+    motivo_anulacion: pedido.motivo_anulacion || "",
+    observaciones: pedido.observaciones || "",
+    ...(lineas ? { lineas_pedido: lineas } : {}),
+  };
+}
 
 export function NuevoPedidoPage() {
   const { state } = useLocation();
+  const navigate = useNavigate();
   const pedidoAEditar = state?.pedido || null;
 
   const [pedidoGuardado, setPedidoGuardado] = useState(null);
   const [formularioActivo, setFormularioActivo] = useState(true);
   const contenedorRef = useRef(null);
+  const recienGuardadoRef = useRef(false);
+
+  const rutaRetorno = pedidoAEditar
+    ? "/ventas/listado"
+    : "/ventas/pedidos-abiertos";
+
+  const pedidoInicialNormalizado = useMemo(
+    () => normalizarPedidoParaFormulario(pedidoGuardado || pedidoAEditar),
+    [pedidoGuardado, pedidoAEditar]
+  );
 
   useEffect(() => {
     const root = contenedorRef.current;
@@ -36,7 +109,12 @@ export function NuevoPedidoPage() {
       const tarjeta = overlay?.firstElementChild;
       if (tarjeta) {
         tarjeta.classList.remove("my-8", "max-w-4xl", "shadow-xl");
-        tarjeta.classList.add("max-w-none", "border", "border-slate-200", "shadow-sm");
+        tarjeta.classList.add(
+          "max-w-none",
+          "border",
+          "border-slate-200",
+          "shadow-sm"
+        );
       }
     };
 
@@ -48,7 +126,17 @@ export function NuevoPedidoPage() {
   }, [formularioActivo]);
 
   const handleGuardarPedido = async (payload) => {
+    recienGuardadoRef.current = true;
     setPedidoGuardado(payload);
+  };
+
+  const handleCerrarFormulario = () => {
+    // Si on_close se disparó automáticamente tras guardar, permanecemos aquí para mostrar el documento imprimible
+    if (recienGuardadoRef.current) {
+      recienGuardadoRef.current = false;
+      return;
+    }
+    navigate(rutaRetorno);
   };
 
   const handleReiniciarFormulario = () => {
@@ -73,10 +161,10 @@ export function NuevoPedidoPage() {
             </button>
           )}
           <Link
-            to="/ventas/pedidos-abiertos"
+            to={rutaRetorno}
             className="text-sm font-medium text-marca hover:underline"
           >
-            ← Volver a pedidos
+            {pedidoAEditar ? "← Volver a ventas" : "← Volver a pedidos"}
           </Link>
         </div>
       </div>
@@ -85,9 +173,10 @@ export function NuevoPedidoPage() {
         {formularioActivo && (
           <ModalPedidoForm
             is_open={true}
-            on_close={handleReiniciarFormulario}
+            on_close={handleCerrarFormulario}
             on_save={handleGuardarPedido}
-            pedido_inicial={pedidoGuardado || pedidoAEditar}
+            pedido_inicial={pedidoInicialNormalizado}
+            tasa_cambio={TASA_CAMBIO_DEFAULT}
           />
         )}
       </div>
