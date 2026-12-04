@@ -1,12 +1,11 @@
 /**
  * useMovimientos.js — Historial de movimientos de stock (solo lectura).
  *
- * Listado paginado (20/pág) con filtros:
- *   `tipo_movimiento` (ENTRADA | SALIDA | TRANSFERENCIA), `local`, `material`,
- *   `variante`, `lote`, `fecha_desde`, `fecha_hasta` y `ordering`.
+ * Listado paginado (20/pág) con los filtros que admite el backend:
+ * `tipo` (ENTRADA | SALIDA | TRANSFERENCIA), `local` y `ordering`
+ * (`creado_en` / `-creado_en`).
  *
- * El parámetro `tipo` se envía como `tipo` a la API (nombre del campo en el
- * modelo `MovimientoStock`). No existe ninguna acción de escritura aquí.
+ * No existe ninguna acción de escritura aquí.
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -22,18 +21,13 @@ import { listarMovimientos } from "../api/inventarioService";
 import { useCatalogosInventario } from "./useCatalogosInventario";
 
 const FILTROS_INICIALES = Object.freeze({
-  tipo_movimiento: "",
+  tipo: "",
   local: "",
-  material: "",
-  variante: "",
-  lote: "",
-  fecha_desde: "",
-  fecha_hasta: "",
   ordering: "-creado_en",
 });
 
 export function useMovimientos() {
-  const { locales, opcionesMaterial } = useCatalogosInventario();
+  const { locales } = useCatalogosInventario({ incluirMateriales: false });
 
   const [movimientos, setMovimientos] = useState([]);
   const [paginaInfo, setPaginaInfo] = useState(() => paginaVacia());
@@ -53,13 +47,8 @@ export function useMovimientos() {
     try {
       const info = await listarMovimientos({
         page: pagina,
-        tipo: filtros.tipo_movimiento,
+        tipo: filtros.tipo,
         local: filtros.local,
-        material: filtros.material,
-        variante: filtros.variante,
-        lote: filtros.lote,
-        fecha_desde: filtros.fecha_desde,
-        fecha_hasta: filtros.fecha_hasta,
         ordering: filtros.ordering,
       });
 
@@ -128,6 +117,5 @@ export function useMovimientos() {
     error,
     recargar,
     opcionesLocal,
-    opcionesMaterial,
   };
 }

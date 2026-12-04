@@ -1,9 +1,11 @@
 /**
- * FiltrosValorizacion.jsx — Filtros de `local`, `material` y `moneda`.
+ * FiltrosValorizacion.jsx — Filtros de `local` y `material`.
+ *
+ * La valorización del backend solo admite estos dos filtros y siempre
+ * devuelve montos en USD.
  */
 
 import { useId } from "react";
-import { MONEDAS_VALORIZACION } from "../api/inventarioService";
 
 const claseSelect =
   "h-9 min-w-[150px] rounded-campo border border-borde-fuerte bg-superficie px-3 text-sm text-texto " +
@@ -20,7 +22,7 @@ export function FiltrosValorizacion({
   opcionesMaterial = [],
 }) {
   const idBase = useId();
-  const hayFiltros = Boolean(filtros.local || filtros.material) || filtros.moneda !== "USD";
+  const hayFiltros = Boolean(filtros.local || filtros.material);
 
   return (
     <div className="mb-4 flex flex-wrap items-end gap-3 rounded-tarjeta border border-borde bg-superficie px-5 py-4 shadow-tarjeta">
@@ -57,24 +59,6 @@ export function FiltrosValorizacion({
           {opcionesMaterial.map((material) => (
             <option key={material.valor} value={material.valor}>
               {material.etiqueta}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={`${idBase}-moneda`} className={claseEtiqueta}>
-          Moneda
-        </label>
-        <select
-          id={`${idBase}-moneda`}
-          value={filtros.moneda}
-          onChange={(e) => setFiltro("moneda")(e.target.value)}
-          className={claseSelect}
-        >
-          {MONEDAS_VALORIZACION.map((moneda) => (
-            <option key={moneda} value={moneda}>
-              {moneda}
             </option>
           ))}
         </select>

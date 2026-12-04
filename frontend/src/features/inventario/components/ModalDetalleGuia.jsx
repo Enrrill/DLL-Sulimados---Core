@@ -2,8 +2,8 @@
  * ModalDetalleGuia.jsx — Detalle de una guía de transferencia.
  *
  * Muestra código, origen/destino, estado, fechas, usuario responsable,
- * observaciones, motivo de rechazo (si aplica) y las líneas transportadas con
- * cantidad enviada, cantidad recibida y estado de cada línea.
+ * motivo de rechazo (si aplica) y las líneas transportadas con cantidad
+ * enviada, cantidad recibida y estado de cada línea.
  */
 
 import { Button } from "../../../components/Button";
@@ -20,7 +20,6 @@ import {
   fechaRecepcionGuia,
   lineasActivas,
   motivoRechazoGuia,
-  observacionesGuia,
   tipoLinea,
   unidadLinea,
   usuarioGuia,
@@ -49,7 +48,6 @@ export function ModalDetalleGuia({
   onCerrar,
 }) {
   const lineas = lineasActivas(guia);
-  const observaciones = observacionesGuia(guia);
   const motivoRechazo = motivoRechazoGuia(guia);
 
   return (
@@ -96,15 +94,6 @@ export function ModalDetalleGuia({
               <Dato etiqueta="Recibida">{fechaRecepcionGuia(guia)}</Dato>
             )}
           </div>
-
-          {observaciones && (
-            <div>
-              <p className="text-xs font-medium text-texto-secundario">Observaciones</p>
-              <p className="mt-1 rounded-campo border border-borde bg-superficie-suave px-3 py-2 text-sm leading-5 text-texto">
-                {observaciones}
-              </p>
-            </div>
-          )}
 
           {motivoRechazo && (
             <div>

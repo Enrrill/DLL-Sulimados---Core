@@ -4,13 +4,9 @@
  * POST /api/v1/inventory/niveles-minimos/
  * PATCH /api/v1/inventory/niveles-minimos/{id}/
  *
- * El contrato base expone `cantidad_minima_alerta`; además se envían los
- * alias `stock_minimo`, `stock_maximo` y `punto_reorden` para tolerar la
- * variante de contrato que usa esos nombres. Los campos no reconocidos son
- * ignorados por DRF.
- *
- * En edición, el local y el material/producto no se modifican: solo los
- * umbrales.
+ * El backend solo acepta `local`, `material` XOR `producto` y
+ * `cantidad_minima_alerta` al crear; en la edición únicamente se actualiza
+ * `cantidad_minima_alerta`.
  */
 
 import { useState } from "react";
@@ -32,21 +28,6 @@ function esDecimalNoNegativo(valor) {
   return !Number.isNaN(numero(texto)) && numero(texto) >= 0;
 }
 
-function esDecimalVacioONoNegativo(valor) {
-  const texto = String(valor ?? "").trim();
-  if (texto === "") return true;
-  return !Number.isNaN(numero(texto)) && numero(texto) >= 0;
-}
-
-/** Valor inicial de un umbral (tolera alias de la API). */
-function umbralInicial(nivel, campos, defecto = "") {
-  for (const campo of campos) {
-    const valor = nivel?.[campo];
-    if (valor !== undefined && valor !== null && valor !== "") return String(valor);
-  }
-  return defecto;
-}
-
 export function ModalNivelMinimo({
   nivel = null,
   opcionesLocal = [],
@@ -64,12 +45,10 @@ export function ModalNivelMinimo({
   const [datos, setDatos] = useState(() => ({
     local: localId != null ? String(localId) : "",
     material: materialId != null ? String(materialId) : "",
-    stock_minimo: umbralInicial(nivel, [
-      "stock_minimo",
-      "cantidad_minima_alerta",
-    ]),
-    stock_maximo: umbralInicial(nivel, ["stock_maximo"]),
-    punto_reorden: umbralInicial(nivel, ["punto_reorden"]),
+    cantidad_minima_alerta:
+      nivel?.cantidad_minima_alerta != null
+        ? String(nivel.cantidad_minima_alerta)
+        : "",
   }));
   const [errores, setErrores] = useState({});
   const [errorServidor, setErrorServidor] = useState("");
@@ -94,14 +73,9 @@ export function ModalNivelMinimo({
 
     if (!editando && !datos.local) nuevos.local = "Selecciona el local.";
     if (!editando && !datos.material) nuevos.material = "Selecciona el material.";
-    if (!esDecimalNoNegativo(datos.stock_minimo)) {
-      nuevos.stock_minimo = "Ingresa un stock mínimo mayor o igual a 0.";
-    }
-    if (!esDecimalVacioONoNegativo(datos.stock_maximo)) {
-      nuevos.stock_maximo = "El stock máximo debe ser mayor o igual a 0.";
-    }
-    if (!esDecimalVacioONoNegativo(datos.punto_reorden)) {
-      nuevos.punto_reorden = "El punto de reorden debe ser mayor o igual a 0.";
+    if (!esDecimalNoNegativo(datos.cantidad_minima_alerta)) {
+      nuevos.cantidad_minima_alerta =
+        "Ingresa una cantidad mínima mayor o igual a 0.";
     }
 
     if (Object.keys(nuevos).length > 0) {
@@ -109,21 +83,14 @@ export function ModalNivelMinimo({
       return;
     }
 
-    const minimo = datos.stock_minimo.trim();
     const cuerpo = {
-      cantidad_minima_alerta: minimo,
-      stock_minimo: minimo,
+      cantidad_minima_alerta: datos.cantidad_minima_alerta.trim(),
     };
 
     if (!editando) {
       cuerpo.local = datos.local;
       cuerpo.material = datos.material;
     }
-
-    const maximo = datos.stock_maximo.trim();
-    const reorden = datos.punto_reorden.trim();
-    if (maximo !== "") cuerpo.stock_maximo = maximo;
-    if (reorden !== "") cuerpo.punto_reorden = reorden;
 
     setEnviando(true);
     const resultado = await onGuardar(cuerpo);
@@ -203,44 +170,18 @@ export function ModalNivelMinimo({
           )}
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          <TextField
-            label="Stock mínimo *"
-            type="number"
-            min="0"
-            step="any"
-            inputMode="decimal"
-            value={datos.stock_minimo}
-            onChange={(e) => cambiar("stock_minimo", e.target.value)}
-            placeholder="0.0000"
-            error={errores.stock_minimo}
-            autoFocus
-          />
-
-          <TextField
-            label="Stock máximo"
-            type="number"
-            min="0"
-            step="any"
-            inputMode="decimal"
-            value={datos.stock_maximo}
-            onChange={(e) => cambiar("stock_maximo", e.target.value)}
-            placeholder="Opcional"
-            error={errores.stock_maximo}
-          />
-
-          <TextField
-            label="Punto de reorden"
-            type="number"
-            min="0"
-            step="any"
-            inputMode="decimal"
-            value={datos.punto_reorden}
-            onChange={(e) => cambiar("punto_reorden", e.target.value)}
-            placeholder="Opcional"
-            error={errores.punto_reorden}
-          />
-        </div>
+        <TextField
+          label="Cantidad mínima de alerta *"
+          type="number"
+          min="0"
+          step="any"
+          inputMode="decimal"
+          value={datos.cantidad_minima_alerta}
+          onChange={(e) => cambiar("cantidad_minima_alerta", e.target.value)}
+          placeholder="0.0000"
+          error={errores.cantidad_minima_alerta}
+          autoFocus
+        />
 
         {editando && (
           <p className="text-xs leading-4 text-texto-secundario">

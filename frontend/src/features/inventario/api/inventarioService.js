@@ -120,9 +120,6 @@ export const TIPOS_MOVIMIENTO = Object.freeze(["ENTRADA", "SALIDA", "TRANSFERENC
 
 export const FILTROS_VENCIMIENTO = Object.freeze(["vencido", "vigente", "sin_fecha"]);
 
-/** Monedas admitidas por la valorización del inventario. */
-export const MONEDAS_VALORIZACION = Object.freeze(["USD", "VES"]);
-
 /** Convierte un decimal de envío a string, sin pasar por coma flotante. */
 function decimalEnvio(valor) {
   if (valor === undefined || valor === null || valor === "") return valor;
@@ -174,8 +171,8 @@ async function listarSimple(ruta, filtros = {}, mensaje) {
 
 /**
  * Lista lotes. Filtros admitidos por el backend:
- * `local`, `material`, `estado`, `vencimiento` (vencido | vigente | sin_fecha),
- * `search`, `ordering` y `page`.
+ * `local`, `material`, `estado`, `vencimiento` (vencido | vigente | sin_fecha)
+ * y `page`.
  */
 export function listarLotes(filtros = {}) {
   return listar(RUTAS_INVENTARIO.lotes, filtros, "No se pudieron cargar los lotes.");
@@ -397,15 +394,9 @@ export async function despacharGuiaTransferencia(id) {
  * Recepción completa: sin body. Parcial:
  *   { cantidades: { "<linea_id>": "12.0000" } }
  * El backend marca la línea como DESVIADA si se recibe menos de lo enviado.
- *
- * `observaciones` es opcional: solo se envía si el usuario escribe algo, para
- * que los serializers que aún no lo definen lo ignoren sin romper la petición.
  */
-export async function recibirGuiaTransferencia(
-  id,
-  { cantidades, observaciones } = {}
-) {
-  let cuerpo = {};
+export async function recibirGuiaTransferencia(id, { cantidades } = {}) {
+  const cuerpo = {};
 
   if (cantidades && typeof cantidades === "object" && Object.keys(cantidades).length > 0) {
     cuerpo.cantidades = Object.fromEntries(
@@ -415,9 +406,6 @@ export async function recibirGuiaTransferencia(
       ])
     );
   }
-
-  const observacionesLimpias = String(observaciones ?? "").trim();
-  if (observacionesLimpias) cuerpo.observaciones = observacionesLimpias;
 
   const { data } = await peticion(
     http.post(RUTAS_INVENTARIO.guiaRecibir(id), cuerpo),
@@ -442,9 +430,9 @@ export async function rechazarGuiaTransferencia(id, { motivo } = {}) {
 
 /**
  * Historial de movimientos (solo lectura).
- * Filtros: `local`, `tipo` (ENTRADA | SALIDA | TRANSFERENCIA), `material`,
- * `variante`, `lote`, `fecha_desde` / `fecha_hasta` (ISO `YYYY-MM-DD`),
- * `ordering` (`creado_en` / `-creado_en`) y `page`.
+ * Filtros admitidos por el backend: `local`, `tipo`
+ * (ENTRADA | SALIDA | TRANSFERENCIA), `ordering` (`creado_en` /
+ * `-creado_en`) y `page`.
  *
  * Puede devolver `tipo_item` o el ítem como `null` en registros históricos;
  * la UI muestra "Sin ítem (histórico)".
@@ -537,12 +525,11 @@ export async function eliminarNivelMinimo(id) {
 
 /**
  * Alertas de stock. Devuelve una lista simple (sin `count`/`next`/`results`).
- * Filtros habituales: `local` y, si el backend los admite, `tipo_item` /
- * `severidad`.
+ * Único filtro del backend: `local`. La severidad se deriva en el frontend.
  *
- * Cada alerta trae `alcance` (LOCAL/GLOBAL), `local` (null en GLOBAL),
- * `tipo_item` (MATERIAL/PRODUCTO), `item`, `cantidad_disponible`,
- * `cantidad_minima` y `faltante` (decimales string).
+ * Cada alerta trae `alcance` (LOCAL/GLOBAL), `local` (código o null en
+ * GLOBAL), `tipo_item` (MATERIAL/PRODUCTO), `item_id`, `item`,
+ * `cantidad_disponible` y `cantidad_minima` (decimales string).
  */
 export function listarAlertasStock(filtros = {}) {
   return listarSimple(
@@ -553,8 +540,8 @@ export function listarAlertasStock(filtros = {}) {
 }
 
 /**
- * Stock consolidado. Devuelve una lista simple (sin paginación).
- * Filtros habituales: `tipo` (MATERIAL/PRODUCTO), `local` y `material`.
+ * Stock consolidado. Devuelve una lista simple (sin paginación) y el
+ * endpoint no admite filtros de consulta.
  *
  * Cada fila: `tipo`, `item_codigo`, `item_nombre`, `cantidad_total`,
  * `cantidad_reservada_total` (decimales string). Si el backend desglosa por
@@ -575,11 +562,11 @@ export function listarStocksConsolidado(filtros = {}) {
 
 /**
  * Valorización del inventario (paginada).
- * Filtros: `local`, `material_id`, `material`, `moneda` (`USD` | `VES`)
- * y `page`.
+ * Filtros del backend: `local`, `material` y `page`. Los montos siempre se
+ * expresan en USD; no existe filtro por moneda.
  *
  * Cada fila: `local`, `material_id`, `material`, `cantidad_disponible`,
- * `costo_promedio`, `valor_total` (strings) y `moneda` (`"USD"` por defecto).
+ * `costo_promedio`, `valor_total` (strings) y `moneda` (`"USD"`).
  *
  * Solo `admin` / `gerente`.
  */
@@ -592,9 +579,9 @@ export function listarValorizacion(filtros = {}) {
 }
 
 /**
- * Suma `valor_total` de una moneda con aritmética decimal segura.
+ * Suma `valor_total` (siempre USD) con aritmética decimal segura.
  * @param {object[]|object} filas — lista o página normalizada de DRF.
- * @param {"USD"|"VES"} [moneda="USD"]
+ * @param {string} [moneda="USD"]
  * @returns {string} total con 2 decimales
  */
 export function totalValorizacion(filas = [], moneda = "USD") {

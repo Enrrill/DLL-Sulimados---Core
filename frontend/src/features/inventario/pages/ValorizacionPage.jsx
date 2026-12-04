@@ -63,7 +63,6 @@ function ContenidoValorizacion() {
         filas={valorizacion.filas}
         paginaInfo={valorizacion.paginaInfo}
         setPagina={valorizacion.setPagina}
-        moneda={valorizacion.filtros.moneda}
         totalPagina={valorizacion.totalPagina}
         cargando={valorizacion.cargando}
         error={valorizacion.error}

@@ -7,7 +7,7 @@
  * `precio`, `valor_stock` ni `unidad_medida`.
  *
  * La pestaña *Materia prima* consume `GET /catalog/materiales/`
- * (`codigo`, `nombre`, `categoria`, `unidad_medida`, `es_continuo`,
+ * (`codigo`, `nombre`, `categoria_nombre`, `unidad_codigo`, `es_continuo`,
  * `stock_minimo_global`). `Material` no tiene `color`.
  *
  * `/api/v1/catalog/` es 100% lectura: este hook no expone ninguna acción de
@@ -45,10 +45,15 @@ async function cargarTodasLasPaginas(listar, filtros = {}) {
   return resultados;
 }
 
-/** Nombre de categoría de un producto (`subcategoria.categoria` o `categoria`). */
+/**
+ * Nombre de categoría de un producto. El serializer expone
+ * `subcategoria_nombre` (plano); se conservan respaldos por si llegara una
+ * relación anidada.
+ */
 function categoriaDeProducto(producto) {
-  const subcategoria = producto?.subcategoria;
+  if (producto?.subcategoria_nombre) return producto.subcategoria_nombre;
 
+  const subcategoria = producto?.subcategoria;
   if (subcategoria && typeof subcategoria === "object") {
     const categoria = subcategoria.categoria;
     if (categoria && typeof categoria === "object") {
@@ -58,20 +63,15 @@ function categoriaDeProducto(producto) {
     return subcategoria.nombre ?? "—";
   }
 
-  if (typeof subcategoria === "string" && subcategoria) return subcategoria;
-
-  const categoria = producto?.categoria;
-  if (categoria && typeof categoria === "object") return categoria.nombre ?? "—";
-  if (typeof categoria === "string" && categoria) return categoria;
-
   return "—";
 }
 
-/** Nombre de categoría de un material (objeto o texto plano). */
+/** Nombre de categoría de un material (campo plano o relación anidada). */
 function categoriaDeMaterial(material) {
+  if (material?.categoria_nombre) return material.categoria_nombre;
+
   const categoria = material?.categoria;
   if (categoria && typeof categoria === "object") return categoria.nombre ?? "—";
-  if (typeof categoria === "string" && categoria) return categoria;
   return "—";
 }
 
@@ -110,7 +110,7 @@ function normalizarVariante(variante) {
   return {
     id: variante.id,
     sku: variante.sku ?? "—",
-    talla: etiquetaTalla(variante.talla),
+    talla: variante.talla_codigo ?? etiquetaTalla(variante.talla),
     color: variante.color ?? "",
     codigo_barras: variante.codigo_barras ?? "",
   };
@@ -136,7 +136,7 @@ function normalizarMaterial(material) {
     codigo: material.codigo ?? "—",
     nombre: material.nombre ?? "—",
     categoria: categoriaDeMaterial(material),
-    unidad_medida: etiquetaUnidad(material.unidad_medida),
+    unidad_medida: material.unidad_codigo ?? etiquetaUnidad(material.unidad_medida),
     es_continuo: Boolean(material.es_continuo),
     stock_minimo_global:
       material.stock_minimo_global === null ||

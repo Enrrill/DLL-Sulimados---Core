@@ -1,12 +1,9 @@
 /**
  * guias.js — Helpers de presentación para las guías de transferencia.
  *
- * El contrato documentado expone `codigo_guia`, `local_origen`,
- * `local_destino`, `estado`, `creado_en` y `lineas`. Algunos campos de apoyo
- * (`estado_nombre`, `motivo_rechazo`, `cantidad_recibida`, `observaciones`,
- * `usuario`) pueden venir de un serializer más reciente, por lo que la lectura
- * es tolerante: se aceptan relaciones anidadas, ids planos y variantes de
- * nombre.
+ * El contrato expone `codigo_guia`, `local_origen`, `local_destino`,
+ * `estado`, `motivo_rechazo`, `creado_en` y `lineas`. La lectura es tolerante
+ * con relaciones anidadas, ids planos y variantes de nombre.
  */
 
 import { ESTADOS_GUIA } from "../api/inventarioService";
@@ -171,15 +168,6 @@ export function cantidadRecibidaLinea(linea) {
 /** Estado de una línea. */
 export function estadoLinea(linea) {
   return String(linea?.estado ?? "");
-}
-
-/** Observaciones de la guía (tolerante a alias del serializer). */
-export function observacionesGuia(guia) {
-  const valor =
-    guia?.observaciones ?? guia?.notas ?? guia?.comentarios ?? guia?.descripcion;
-
-  if (valor === undefined || valor === null) return "";
-  return String(valor).trim();
 }
 
 /** Motivo de rechazo de la guía. */

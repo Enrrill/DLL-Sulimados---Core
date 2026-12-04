@@ -10,7 +10,7 @@
  * backend marque `DESVIADA` cuando corresponda.
  */
 
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "../../../components/Button";
 import {
   compararDecimales,
@@ -33,7 +33,6 @@ function esCantidadNoNegativa(valor) {
 }
 
 export function ModalRecibirGuia({ guia, onGuardar, onCerrar }) {
-  const idObservaciones = useId();
   const lineas = useMemo(() => lineasActivas(guia), [guia]);
 
   const [cantidades, setCantidades] = useState(() => {
@@ -46,7 +45,6 @@ export function ModalRecibirGuia({ guia, onGuardar, onCerrar }) {
     return iniciales;
   });
 
-  const [observaciones, setObservaciones] = useState("");
   const [errores, setErrores] = useState({});
   const [errorServidor, setErrorServidor] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -104,10 +102,7 @@ export function ModalRecibirGuia({ guia, onGuardar, onCerrar }) {
     }
 
     setEnviando(true);
-    const resultado = await onGuardar({
-      cantidades: cantidadesEnvio,
-      observaciones,
-    });
+    const resultado = await onGuardar({ cantidades: cantidadesEnvio });
     setEnviando(false);
 
     if (!resultado?.ok) {
@@ -246,22 +241,6 @@ export function ModalRecibirGuia({ guia, onGuardar, onCerrar }) {
           </p>
         )}
 
-        <div className="flex flex-col gap-2">
-          <label
-            htmlFor={idObservaciones}
-            className="text-xs leading-4 font-medium tracking-[0.1px]"
-          >
-            Observaciones de recepción (opcional)
-          </label>
-          <textarea
-            id={idObservaciones}
-            rows={3}
-            value={observaciones}
-            onChange={(e) => setObservaciones(e.target.value)}
-            placeholder="Novedades, faltantes o daños detectados…"
-            className="w-full resize-y rounded-campo border border-borde-fuerte bg-superficie px-3 py-2 text-sm text-texto transition-[border-color,box-shadow] duration-120 placeholder:text-borde-fuerte focus:border-marca-foco focus:ring-1 focus:ring-marca-foco focus:outline-none"
-          />
-        </div>
       </form>
     </Modal>
   );

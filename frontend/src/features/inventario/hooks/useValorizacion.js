@@ -1,8 +1,8 @@
 /**
  * useValorizacion.js — Valorización del inventario (paginada).
  *
- * `GET /inventory/valorizacion/` con filtros `local`, `material_id` y
- * `moneda` (`USD` | `VES`). El total de la página se calcula con
+ * `GET /inventory/valorizacion/` con filtros `local` y `material`. Los montos
+ * siempre se expresan en USD. El total de la página se calcula con
  * `totalValorizacion()` (BigInt escalado); nunca se usa `Number()` para
  * montos.
  *
@@ -24,7 +24,6 @@ import { useCatalogosInventario } from "./useCatalogosInventario";
 const FILTROS_INICIALES = Object.freeze({
   local: "",
   material: "",
-  moneda: "USD",
 });
 
 export function useValorizacion() {
@@ -49,8 +48,7 @@ export function useValorizacion() {
       const info = await listarValorizacion({
         page: pagina,
         local: filtros.local,
-        material_id: filtros.material,
-        moneda: filtros.moneda,
+        material: filtros.material,
       });
 
       setFilas(info.results);
@@ -58,14 +56,9 @@ export function useValorizacion() {
     } catch (err) {
       const normalizado = manejarErrorHttp(err, {
         al404: () => {
-          const hayFiltros = Object.entries(filtros).some(
-            ([campo, valor]) => campo !== "moneda" && Boolean(valor)
-          );
+          const hayFiltros = Object.values(filtros).some(Boolean);
           if (hayFiltros) {
-            setFiltros((previos) => ({
-              ...FILTROS_INICIALES,
-              moneda: previos.moneda,
-            }));
+            setFiltros(FILTROS_INICIALES);
             setPagina(1);
           } else if (pagina > 1) {
             setPagina(1);
@@ -92,10 +85,7 @@ export function useValorizacion() {
     return opcionesLocales(ordenarLocales(lista));
   }, [locales, filas]);
 
-  const totalPagina = useMemo(
-    () => totalValorizacion(filas, filtros.moneda),
-    [filas, filtros.moneda]
-  );
+  const totalPagina = useMemo(() => totalValorizacion(filas, "USD"), [filas]);
 
   const cambiarFiltro = useCallback((campo) => {
     return (valor) => {

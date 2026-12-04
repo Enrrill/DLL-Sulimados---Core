@@ -14,14 +14,13 @@
  * El selector de lotes se alimenta de `GET /inventory/lotes/?local=<origen>`.
  */
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "../../../components/Button";
 import { TextField } from "../../../components/TextField";
 import {
   etiquetaLoteOpcion,
   etiquetaVarianteOpcion,
   lineasActivas,
-  observacionesGuia,
   unidadDeLote,
   unidadDeVariante,
 } from "../utils/guias";
@@ -98,7 +97,6 @@ export function ModalGuia({
   onCerrar,
 }) {
   const editando = guia?.id != null;
-  const idObservaciones = useId();
 
   const [datos, setDatos] = useState(() => ({
     local_origen:
@@ -109,7 +107,6 @@ export function ModalGuia({
       idRelacion(guia, "local_destino") != null
         ? String(idRelacion(guia, "local_destino"))
         : "",
-    observaciones: observacionesGuia(guia),
   }));
 
   const [lineas, setLineas] = useState(() => lineasIniciales(guia));
@@ -278,8 +275,6 @@ export function ModalGuia({
     if (Object.keys(nuevos).length > 0) return;
 
     const cuerpo = {
-      local_origen: datos.local_origen,
-      local_destino: datos.local_destino,
       lineas: lineas.map((linea) => {
         const item = {
           cantidad: String(linea.cantidad).trim().replace(",", "."),
@@ -294,8 +289,10 @@ export function ModalGuia({
       }),
     };
 
-    const observaciones = datos.observaciones.trim();
-    if (observaciones) cuerpo.observaciones = observaciones;
+    if (!editando) {
+      cuerpo.local_origen = datos.local_origen;
+      cuerpo.local_destino = datos.local_destino;
+    }
 
     setEnviando(true);
     const resultado = await onGuardar(cuerpo);
@@ -471,22 +468,6 @@ export function ModalGuia({
           })}
         </div>
 
-        <div className="flex flex-col gap-2">
-          <label
-            htmlFor={idObservaciones}
-            className="text-xs leading-4 font-medium tracking-[0.1px]"
-          >
-            Observaciones (opcional)
-          </label>
-          <textarea
-            id={idObservaciones}
-            rows={3}
-            value={datos.observaciones}
-            onChange={(e) => cambiar("observaciones", e.target.value)}
-            placeholder="Motivo del traslado, instrucciones de manejo…"
-            className="w-full resize-y rounded-campo border border-borde-fuerte bg-superficie px-3 py-2 text-sm text-texto transition-[border-color,box-shadow] duration-120 placeholder:text-borde-fuerte focus:border-marca-foco focus:ring-1 focus:ring-marca-foco focus:outline-none"
-          />
-        </div>
       </form>
     </Modal>
   );

@@ -7,7 +7,6 @@
 import { CabeceraPagina } from "../../../app/layout/AppShell";
 import { Button } from "../../../components/Button";
 import { usePermisos } from "../../../hooks/usePermisos";
-import { FiltrosConsolidado } from "../components/FiltrosConsolidado";
 import { NavegacionInventario } from "../components/NavegacionInventario";
 import { SinPermisoInventario } from "../components/SinPermisoInventario";
 import { TablaConsolidado } from "../components/TablaConsolidado";
@@ -49,14 +48,6 @@ function ContenidoConsolidado() {
       </CabeceraPagina>
 
       <NavegacionInventario />
-
-      <FiltrosConsolidado
-        filtros={consolidado.filtros}
-        setFiltro={consolidado.setFiltro}
-        limpiarFiltros={consolidado.limpiarFiltros}
-        opcionesLocal={consolidado.opcionesLocal}
-        opcionesMaterial={consolidado.opcionesMaterial}
-      />
 
       <TablaConsolidado
         filas={consolidado.filas}

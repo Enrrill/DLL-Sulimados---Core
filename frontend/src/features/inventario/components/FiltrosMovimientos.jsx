@@ -1,12 +1,11 @@
 /**
  * FiltrosMovimientos.jsx — Filtros de la auditoría de movimientos.
  *
- * `tipo_movimiento`, `local`, `material`, `variante`, `lote`, rango de fechas
- * y orden cronológico. Todos son de solo lectura.
+ * El backend solo admite `tipo`, `local` y el orden cronológico
+ * (`creado_en` / `-creado_en`). Todos son de solo lectura.
  */
 
 import { useId } from "react";
-import { TextField } from "../../../components/TextField";
 import { TIPOS_MOVIMIENTO } from "../api/inventarioService";
 
 const claseSelect =
@@ -26,7 +25,6 @@ export function FiltrosMovimientos({
   setFiltro,
   limpiarFiltros,
   opcionesLocal = [],
-  opcionesMaterial = [],
 }) {
   const idBase = useId();
   const hayFiltros =
@@ -42,8 +40,8 @@ export function FiltrosMovimientos({
         </label>
         <select
           id={`${idBase}-tipo`}
-          value={filtros.tipo_movimiento}
-          onChange={(e) => setFiltro("tipo_movimiento")(e.target.value)}
+          value={filtros.tipo}
+          onChange={(e) => setFiltro("tipo")(e.target.value)}
           className={claseSelect}
         >
           <option value="">Todos</option>
@@ -72,66 +70,6 @@ export function FiltrosMovimientos({
             </option>
           ))}
         </select>
-      </div>
-
-      <div className="flex min-w-[220px] flex-1 flex-col gap-1.5">
-        <label htmlFor={`${idBase}-material`} className={claseEtiqueta}>
-          Material
-        </label>
-        <select
-          id={`${idBase}-material`}
-          value={filtros.material}
-          onChange={(e) => setFiltro("material")(e.target.value)}
-          className={claseSelect}
-        >
-          <option value="">Todos</option>
-          {opcionesMaterial.map((material) => (
-            <option key={material.valor} value={material.valor}>
-              {material.etiqueta}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="w-[150px]">
-        <TextField
-          label="Variante (ID)"
-          type="number"
-          min="1"
-          inputMode="numeric"
-          value={filtros.variante}
-          onChange={(e) => setFiltro("variante")(e.target.value)}
-          placeholder="Todas"
-        />
-      </div>
-
-      <div className="w-[140px]">
-        <TextField
-          label="Lote (N° o ID)"
-          type="text"
-          value={filtros.lote}
-          onChange={(e) => setFiltro("lote")(e.target.value)}
-          placeholder="Todos"
-          autoComplete="off"
-        />
-      </div>
-
-      <div className="w-[150px]">
-        <TextField
-          label="Desde"
-          type="date"
-          value={filtros.fecha_desde}
-          onChange={(e) => setFiltro("fecha_desde")(e.target.value)}
-        />
-      </div>
-
-      <div className="w-[150px]">
-        <TextField
-          label="Hasta"
-          type="date"
-          value={filtros.fecha_hasta}
-          onChange={(e) => setFiltro("fecha_hasta")(e.target.value)}
-        />
       </div>
 
       <div className="flex flex-col gap-1.5">

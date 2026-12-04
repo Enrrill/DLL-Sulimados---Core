@@ -1,17 +1,12 @@
 /**
  * TablaNivelesMinimos.jsx — Listado paginado de niveles mínimos.
  *
- * Columnas: material (código + nombre), local, stock mínimo, stock máximo y
- * punto de reorden. Las acciones de edición/baja solo se muestran a
- * `admin`/`gerente`.
- *
- * Lectura tolerante: el mínimo se toma de `stock_minimo` o, en el contrato
- * base, de `cantidad_minima_alerta`.
+ * Columnas: ítem (`item`), local y `cantidad_minima_alerta`. Las acciones de
+ * edición/baja solo se muestran a `admin`/`gerente`.
  */
 
 import {
   cantidad,
-  codigoItem,
   etiquetaLocalRegistro,
   nombreItem,
 } from "../utils/presentacion";
@@ -30,9 +25,9 @@ const botonPeligro =
   "h-7 cursor-pointer rounded-campo border border-peligro/40 bg-peligro-fondo px-2 text-xs font-medium text-peligro " +
   "transition-colors duration-120 hover:bg-peligro/10 focus-visible:outline-peligro";
 
-/** Umbral mínimo tolerando ambos nombres de campo. */
+/** Umbral mínimo que expone el backend. */
 function stockMinimo(nivel) {
-  return nivel?.stock_minimo ?? nivel?.cantidad_minima_alerta ?? null;
+  return nivel?.cantidad_minima_alerta ?? null;
 }
 
 export function TablaNivelesMinimos({
@@ -60,11 +55,9 @@ export function TablaNivelesMinimos({
           <table className="w-full border-collapse">
             <thead>
               <tr className="border-b border-borde">
-                <th className={th}>Material</th>
+                <th className={th}>Ítem</th>
                 <th className={th}>Local</th>
-                <th className={`${th} text-right`}>Stock mínimo</th>
-                <th className={`${th} text-right`}>Stock máximo</th>
-                <th className={`${th} text-right`}>Punto de reorden</th>
+                <th className={`${th} text-right`}>Cantidad mínima</th>
                 {puedeGestionar && (
                   <th className={`${th} text-center`}>Acciones</th>
                 )}
@@ -73,7 +66,6 @@ export function TablaNivelesMinimos({
 
             <tbody>
               {niveles.map((nivel) => {
-                const codigo = codigoItem(nivel);
                 const nombre = nombreItem(nivel);
 
                 return (
@@ -82,10 +74,7 @@ export function TablaNivelesMinimos({
                     className="border-t border-borde align-top transition-colors duration-100 hover:bg-fondo"
                   >
                     <td className={td}>
-                      <p className="font-medium text-texto">
-                        {codigo || "—"}
-                      </p>
-                      <p className="mt-0.5 max-w-[280px] text-xs leading-4 text-texto-secundario">
+                      <p className="max-w-[320px] font-medium text-texto">
                         {nombre || "—"}
                       </p>
                     </td>
@@ -96,14 +85,6 @@ export function TablaNivelesMinimos({
 
                     <td className={`${td} text-right font-medium tabular-nums`}>
                       {cantidad(stockMinimo(nivel))}
-                    </td>
-
-                    <td className={`${td} text-right tabular-nums text-texto-secundario`}>
-                      {cantidad(nivel?.stock_maximo)}
-                    </td>
-
-                    <td className={`${td} text-right tabular-nums text-texto-secundario`}>
-                      {cantidad(nivel?.punto_reorden)}
                     </td>
 
                     {puedeGestionar && (

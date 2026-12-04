@@ -57,7 +57,6 @@ function ContenidoMovimientos() {
         setFiltro={movimientos.setFiltro}
         limpiarFiltros={movimientos.limpiarFiltros}
         opcionesLocal={movimientos.opcionesLocal}
-        opcionesMaterial={movimientos.opcionesMaterial}
       />
 
       <TablaMovimientos
