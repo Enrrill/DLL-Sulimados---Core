@@ -31,6 +31,7 @@ class Local(TimeStampedModel, ActivoMixin):
         verbose_name = "local"
         verbose_name_plural = "locales"
         db_table = "nucleo.local"
+        ordering = ["codigo"]
 
     def __str__(self):
         return f"{self.codigo} - {self.nombre}"
@@ -103,6 +104,7 @@ class Usuario(AbstractBaseUser, PermissionsMixin, TimeStampedModel, ActivoMixin)
         verbose_name = "usuario"
         verbose_name_plural = "usuarios"
         db_table = "nucleo.usuario"
+        ordering = ["nombre_usuario"]
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(rol__in=RolUsuario.values),
