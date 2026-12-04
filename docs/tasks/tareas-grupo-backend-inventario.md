@@ -258,11 +258,9 @@ backend/apps/inventory/
 source venv/bin/activate
 python manage.py check
 flake8 backend/
-# pytest contra la BD local dll_sublimados.
-# IMPORTANTE: DATABASE_URL= (vacío) anula la URL de Neon de .env;
-# sin él, settings.py la cargará y los tests correrían en Neon.
-DATABASE_URL= DB_ENGINE=django.db.backends.postgresql DB_NAME=dll_sublimados \
-DB_USER=enrrill DB_HOST=localhost DB_PORT=5432 pytest backend -q
+# pytest usa backend.config.settings_test: ignora DATABASE_URL, exige
+# PostgreSQL local y emplea un hasher rápido.
+pytest backend -q
 ```
 
 > El atajo `DB_ENGINE=sqlite3` no sirve: las migraciones ejecutan `CREATE SCHEMA` y SQLite lo rechaza.
@@ -311,9 +309,9 @@ git pull origin feature/api-inventory-stock-enrrill
 ```bash
 python manage.py check
 flake8 backend/
-# pytest contra la BD local; DATABASE_URL= vacío anula la URL de Neon de .env
-DATABASE_URL= DB_ENGINE=django.db.backends.postgresql DB_NAME=dll_sublimados \
-DB_USER=enrrill DB_HOST=localhost DB_PORT=5432 pytest backend -q
+# pytest usa backend.config.settings_test: ignora DATABASE_URL y exige
+# PostgreSQL local.
+pytest backend -q
 ```
 
 ### 3. Guardar cambios (Conventional Commits)

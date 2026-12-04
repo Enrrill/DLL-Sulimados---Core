@@ -49,6 +49,10 @@ if os.environ.get("DATABASE_URL"):
 `dj-database-url` traduce la URL completa (incluido `sslmode` y `channel_binding`) al dict
 que Django espera en `DATABASES`.
 
+> La suite de pruebas no pasa por esta cadena: `pytest` carga
+> `backend.config.settings_test`, que anula `DATABASE_URL` y exige PostgreSQL
+> local. Ver [15 Normas de pruebas](15-normas-de-pruebas.md).
+
 ---
 
 ## Variables de entorno

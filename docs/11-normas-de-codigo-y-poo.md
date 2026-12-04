@@ -58,6 +58,15 @@ Está prohibido el uso de variables globales innecesarias; todo debe estar encap
 
 La regla de negocio reside en la **capa de servicios** (`services.py`). El serializador traduce, la vista despacha. Es la regla 6 de la arquitectura y el motivo de que el frontend pueda ser reemplazado sin tocar el backend.
 
+### Pruebas
+
+Todo cambio de negocio debe incluir pruebas. Las reglas completas están en [15 Normas de pruebas](15-normas-de-pruebas.md); en resumen:
+
+- Usar `backend.config.settings_test`; prohibido ejecutar tests contra Neon.
+- Usar PostgreSQL local y `setUpTestData` para fixtures compartidos.
+- No crear usuarios en `setUp` salvo justificación.
+- Mantener la suite completa por debajo de 2 minutos.
+
 ## Convenciones de nombres
 
 | Contexto | Regla | Ejemplos |
@@ -99,6 +108,8 @@ El revisor del Pull Request (Grupo de Gestión) comprueba, en este orden:
 5. ¿La rama viene de `develop` actualizada y sin conflictos?
 6. ¿Los commits cumplen Conventional Commits con título y desglose en viñetas o párrafo en el cuerpo? (ver [14 Convenciones de commits](14-convenciones-de-commits.md)).
 7. ¿Todo modelo Django implementa obligatoriamente `class Meta` con `db_table` explícito, `verbose_name` y `verbose_name_plural`? (ver [07 Convenciones de base de datos](07-convenciones-de-base-de-datos.md)).
+8. ¿Los tests usan `settings_test`, PostgreSQL local y `setUpTestData`? (ver [15 Normas de pruebas](15-normas-de-pruebas.md)).
+9. ¿La suite completa se mantiene por debajo de 2 minutos?
 
 Un PR que no pasa estas comprobaciones se rechaza de inmediato (ver [10 Git Flow y normas del equipo](10-git-flow-y-normas-del-equipo.md)).
 
@@ -108,6 +119,7 @@ Un PR que no pasa estas comprobaciones se rechaza de inmediato (ver [10 Git Flow
 - [Programación Orientada a Objetos](referencias/programacion-orientada-a-objetos.md)
 - [10 Git Flow y normas del equipo](10-git-flow-y-normas-del-equipo.md)
 - [14 Convenciones de commits](14-convenciones-de-commits.md)
+- [15 Normas de pruebas](15-normas-de-pruebas.md)
 - [07 Convenciones de base de datos](07-convenciones-de-base-de-datos.md)
 - [08 Estructura del frontend](08-estructura-del-frontend.md)
 - [04 Arquitectura del monolito modular](04-arquitectura-del-monolito-modular.md)
