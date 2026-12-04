@@ -68,6 +68,7 @@ Punto de entrada a la especificación de **DLL Sublimados**: sistema de gestión
 
 - [20 Integración de `origin/develop` en `feature-jorge`](20-integracion-origin-develop-en-feature-jorge.md) — resultado del merge local, commits incorporados y verificación de conflictos.
 - [19 Integración local del backend del PR 14](19-integracion-backend-pr-14.md) — cambios incorporados a `feature-jorge`, estructura funcional, ajuste de rutas y validaciones pendientes.
+- [21 Guía de consumo de APIs para Frontend y uso de Bruno](21-guia-consumo-apis-frontend-y-bruno.md) — mapa completo de endpoints activos y pendientes (`/api/v1/`), consumo de APIs futuras, integración en React + Vite y manual de Bruno.
 - [Glosario del negocio](referencias/glosario-del-negocio.md) — definiciones: rollo, lote, medición, sobrante, comisión, matriz de precios.
 - [Monolito modular](referencias/monolito-modular.md) — por qué este patrón y sus reglas mínimas.
 - [Git Flow](referencias/git-flow.md) — el modelo de ramificación y su adaptación a este proyecto.
