@@ -1,24 +1,24 @@
 /**
- * InventarioPage.jsx — Vista principal del módulo de Inventario.
+ * InventarioPage.jsx — Catálogo de inventario en modo SOLO LECTURA.
  *
- * Estructura:
- *   CabeceraPagina "Inventario"
- *     └── Botón "+ Nuevo producto / material" (primary)
- *   Pestañas: "Productos (n)" | "Materia prima (n)"
- *   FiltrosInventario
- *   TablaInventario  (filtrada y paginada)
+ * Pestañas:
+ *   - Productos: `GET /catalog/productos/` + `GET /catalog/variantes/`, con el
+ *     desglose de cada `VarianteProducto` (sku, talla, color, codigo_barras).
+ *   - Materia prima: `GET /catalog/materiales/` (sin campo `color`).
  *
- * Los modales (ModalProducto, ModalConfirmacion) se montan
- * condicionalmente según el estado `modal` de useInventario.
- * Nota: `ModalAjusteStock.jsx` se conserva en el código para reutilizarlo en Auditoría.
+ * `/api/v1/catalog/` no admite escritura (`405`), por lo que esta pantalla no
+ * monta modales de creación/edición ni envía POST/PUT/PATCH/DELETE.
+ *
+ * Nota: `ModalAjusteStock.jsx` se conserva en el código para reutilizarlo en
+ * Auditoría, aunque no se monta desde esta página.
  */
 
 import { CabeceraPagina } from "../../../app/layout/AppShell";
 import { Button } from "../../../components/Button";
 import { FiltrosInventario } from "../components/FiltrosInventario";
-import { ModalConfirmacion } from "../components/ModalConfirmacion";
-import { ModalProducto } from "../components/ModalProducto";
-import { TablaInventario } from "../components/TablaInventario";
+import { NavegacionInventario } from "../components/NavegacionInventario";
+import { TablaCatalogoMateriales } from "../components/TablaCatalogoMateriales";
+import { TablaCatalogoProductos } from "../components/TablaCatalogoProductos";
 import { useInventario } from "../hooks/useInventario";
 
 /* ── Componente de pestaña individual ─────────────────────────────── */
@@ -42,19 +42,19 @@ function Pestana({ activa, onClick, children }) {
 /* ── Página principal ─────────────────────────────────────────────── */
 export function InventarioPage() {
   const inv = useInventario();
-
-  /* Etiqueta del botón primario según la pestaña activa */
-  const labelNuevo =
-    inv.pestana === "PRODUCTO" ? "+ Nuevo producto" : "+ Nuevo material";
+  const esProductos = inv.pestana === "PRODUCTO";
 
   return (
     <>
       {/* ── Encabezado ─────────────────────────────────────────────── */}
       <CabeceraPagina titulo="Inventario">
-        <Button variant="primary" inline onClick={inv.abrirNuevo}>
-          {labelNuevo}
+        <Button variant="secondary" inline onClick={inv.recargar} loading={inv.cargando}>
+          Actualizar
         </Button>
       </CabeceraPagina>
+
+      {/* ── Subvistas del módulo ───────────────────────────────────── */}
+      <NavegacionInventario />
 
       {/* ── Pestañas ───────────────────────────────────────────────── */}
       <div
@@ -63,7 +63,7 @@ export function InventarioPage() {
         aria-label="Tipo de ítem"
       >
         <Pestana
-          activa={inv.pestana === "PRODUCTO"}
+          activa={esProductos}
           onClick={() => inv.cambiarPestana("PRODUCTO")}
         >
           Productos
@@ -73,7 +73,7 @@ export function InventarioPage() {
         </Pestana>
 
         <Pestana
-          activa={inv.pestana === "MATERIAL"}
+          activa={!esProductos}
           onClick={() => inv.cambiarPestana("MATERIAL")}
         >
           Materia prima
@@ -92,52 +92,37 @@ export function InventarioPage() {
           setCategoria={inv.setCategoria}
           color={inv.color}
           setColor={inv.setColor}
-          soloSinStock={inv.soloSinStock}
-          setSoloSinStock={inv.setSoloSinStock}
           categorias={inv.categorias}
           colores={inv.colores}
+          mostrarColor={esProductos}
+          placeholderBusqueda={
+            esProductos
+              ? "Código, nombre, SKU o código de barras"
+              : "Código o nombre del material"
+          }
         />
       </div>
 
       {/* ── Tabla principal ────────────────────────────────────────── */}
-      <TablaInventario
-        items={inv.itemsFiltrados}
-        porPagina={inv.porPagina}
-        pagina={inv.pagina}
-        setPagina={inv.setPagina}
-        onEditar={inv.abrirEditar}
-        onEliminar={inv.abrirConfirmarEliminar}
-      />
-
-      {/* ── Modales ────────────────────────────────────────────────── */}
-      {inv.modal === "nuevo" && (
-        <ModalProducto
-          key={`nuevo-${inv.pestana}`}
-          modo="nuevo"
-          tipoInicial={inv.pestana}
-          onGuardar={inv.crearItem}
-          onCerrar={inv.cerrarModal}
+      {esProductos ? (
+        <TablaCatalogoProductos
+          productos={inv.itemsProductos}
+          pagina={inv.pagina}
+          setPagina={inv.setPagina}
+          porPagina={inv.porPagina}
+          cargando={inv.cargando}
+          error={inv.error}
+          onReintentar={inv.recargar}
         />
-      )}
-
-      {inv.modal === "editar" && inv.itemSeleccionado && (
-        <ModalProducto
-          key={`editar-${inv.itemSeleccionado.id}`}
-          modo="editar"
-          item={inv.itemSeleccionado}
-          onGuardar={inv.editarItem}
-          onCerrar={inv.cerrarModal}
-        />
-      )}
-
-      {inv.modal === "confirmarEliminar" && inv.itemSeleccionado && (
-        <ModalConfirmacion
-          titulo="Eliminar ítem"
-          mensaje="¿Seguro que deseas eliminar este ítem del inventario?"
-          detalle={inv.itemSeleccionado.descripcion || "Ítem sin descripción"}
-          textoConfirmar="Eliminar"
-          onConfirmar={() => inv.eliminarItem(inv.itemSeleccionado.id)}
-          onCerrar={inv.cerrarModal}
+      ) : (
+        <TablaCatalogoMateriales
+          materiales={inv.itemsMateriales}
+          pagina={inv.pagina}
+          setPagina={inv.setPagina}
+          porPagina={inv.porPagina}
+          cargando={inv.cargando}
+          error={inv.error}
+          onReintentar={inv.recargar}
         />
       )}
     </>

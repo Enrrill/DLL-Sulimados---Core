@@ -1,113 +1,297 @@
 /**
- * useInventario.js — Estado local del módulo de Inventario.
+ * useInventario.js — Catálogo de inventario en modo solo lectura.
  *
- * Centraliza toda la lógica de:
- *   - Pestaña activa (productos / materiales).
- *   - Filtros: búsqueda, categoría, color, soloSinStock.
- *   - Paginación.
- *   - Modal activo: "nuevo" | "editar" | "confirmarEliminar" | null.
- *   - Ítem seleccionado para editar o eliminar.
- *   - CRUD temporal delegado a `api/inventarioLegacyService.js` (solo mock).
- *   - Notificaciones toast de éxito/error al crear, editar o eliminar.
+ * La pestaña *Productos* combina `GET /catalog/productos/` con
+ * `GET /catalog/variantes/` para mostrar el desglose por `VarianteProducto`
+ * (`sku`, `talla`, `color`, `codigo_barras`). El producto padre NO tiene
+ * `precio`, `valor_stock` ni `unidad_medida`.
  *
- * La API real de inventario (lotes, transferencias, movimientos) vive en
- * `api/inventarioService.js`. El ajuste manual de stock por producto ya no
- * forma parte del contrato y se eliminó de este hook.
+ * La pestaña *Materia prima* consume `GET /catalog/materiales/`
+ * (`codigo`, `nombre`, `categoria`, `unidad_medida`, `es_continuo`,
+ * `stock_minimo_global`). `Material` no tiene `color`.
+ *
+ * `/api/v1/catalog/` es 100% lectura: este hook no expone ninguna acción de
+ * escritura ni llama a `inventarioLegacyService`.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAviso } from "../../../hooks/useAviso";
-import * as inventarioService from "../api/inventarioLegacyService";
-import { categoriasUnicas, coloresUnicos } from "../api/mockData";
+import {
+  listarMateriales,
+  listarProductos,
+  listarVariantes,
+} from "../../catalogo/api/catalogoService";
 
-const POR_PAGINA = 10;
+export const POR_PAGINA_CATALOGO = 20;
+
+/** Tope defensivo al recorrer páginas del catálogo (20 × 25 = 500 filas). */
+const MAX_PAGINAS = 25;
+
+/** Recorre todas las páginas de un listado del catálogo. */
+async function cargarTodasLasPaginas(listar, filtros = {}) {
+  const primera = await listar({ ...filtros, page: 1 });
+  const resultados = [...primera.results];
+
+  let pagina = 1;
+  const limite = Math.min(primera.totalPaginas, MAX_PAGINAS);
+
+  while (pagina < limite && primera.tieneSiguiente !== false) {
+    pagina += 1;
+    const siguiente = await listar({ ...filtros, page: pagina });
+    resultados.push(...siguiente.results);
+    if (!siguiente.tieneSiguiente) break;
+  }
+
+  return resultados;
+}
+
+/** Nombre de categoría de un producto (`subcategoria.categoria` o `categoria`). */
+function categoriaDeProducto(producto) {
+  const subcategoria = producto?.subcategoria;
+
+  if (subcategoria && typeof subcategoria === "object") {
+    const categoria = subcategoria.categoria;
+    if (categoria && typeof categoria === "object") {
+      return categoria.nombre ?? "—";
+    }
+    if (typeof categoria === "string" && categoria) return categoria;
+    return subcategoria.nombre ?? "—";
+  }
+
+  if (typeof subcategoria === "string" && subcategoria) return subcategoria;
+
+  const categoria = producto?.categoria;
+  if (categoria && typeof categoria === "object") return categoria.nombre ?? "—";
+  if (typeof categoria === "string" && categoria) return categoria;
+
+  return "—";
+}
+
+/** Nombre de categoría de un material (objeto o texto plano). */
+function categoriaDeMaterial(material) {
+  const categoria = material?.categoria;
+  if (categoria && typeof categoria === "object") return categoria.nombre ?? "—";
+  if (typeof categoria === "string" && categoria) return categoria;
+  return "—";
+}
+
+/** Etiqueta legible de una unidad de medida (`codigo - nombre` o texto). */
+function etiquetaUnidad(unidad) {
+  if (!unidad) return "—";
+  if (typeof unidad === "string") return unidad;
+  if (typeof unidad === "object") {
+    const codigo = unidad.codigo ?? "";
+    const nombre = unidad.nombre ?? "";
+    if (codigo && nombre) return `${codigo} - ${nombre}`;
+    return nombre || codigo || "—";
+  }
+  return "—";
+}
+
+/** Etiqueta legible de una talla (`nombre` o `codigo`). */
+function etiquetaTalla(talla) {
+  if (!talla) return "—";
+  if (typeof talla === "string") return talla;
+  if (typeof talla === "object") {
+    return talla.nombre ?? talla.codigo ?? "—";
+  }
+  return "—";
+}
+
+/** Id del producto al que pertenece una variante. */
+function idProductoDeVariante(variante) {
+  const producto = variante?.producto;
+  if (producto && typeof producto === "object") return producto.id;
+  return producto ?? variante?.producto_id ?? null;
+}
+
+/** Normaliza una variante para la tabla de productos. */
+function normalizarVariante(variante) {
+  return {
+    id: variante.id,
+    sku: variante.sku ?? "—",
+    talla: etiquetaTalla(variante.talla),
+    color: variante.color ?? "",
+    codigo_barras: variante.codigo_barras ?? "",
+  };
+}
+
+/** Normaliza un producto con su lista de variantes. */
+function normalizarProducto(producto, variantes) {
+  return {
+    id: producto.id,
+    codigo: producto.codigo ?? "—",
+    nombre: producto.nombre ?? "—",
+    descripcion: producto.descripcion ?? "",
+    tipo: producto.tipo ?? "TERMINADO",
+    categoria: categoriaDeProducto(producto),
+    variantes,
+  };
+}
+
+/** Normaliza un material sin asumir `color`. */
+function normalizarMaterial(material) {
+  return {
+    id: material.id,
+    codigo: material.codigo ?? "—",
+    nombre: material.nombre ?? "—",
+    categoria: categoriaDeMaterial(material),
+    unidad_medida: etiquetaUnidad(material.unidad_medida),
+    es_continuo: Boolean(material.es_continuo),
+    stock_minimo_global:
+      material.stock_minimo_global === null ||
+      material.stock_minimo_global === undefined
+        ? ""
+        : String(material.stock_minimo_global),
+  };
+}
+
+/** Texto plano para la búsqueda de productos (incluye variantes). */
+function textoProducto(producto) {
+  return [
+    producto.codigo,
+    producto.nombre,
+    producto.descripcion,
+    producto.categoria,
+    ...producto.variantes.flatMap((variante) => [
+      variante.sku,
+      variante.talla,
+      variante.color,
+      variante.codigo_barras,
+    ]),
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+}
+
+/** Texto plano para la búsqueda de materiales. */
+function textoMaterial(material) {
+  return [
+    material.codigo,
+    material.nombre,
+    material.categoria,
+    material.unidad_medida,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+}
 
 export function useInventario() {
-  /* ── Notificaciones visuales (toast global) ── */
   const mostrarAviso = useAviso((s) => s.mostrar);
 
-  /* ── Datos base: hidratación inmediata solo en mock; en modo real carga por API ── */
-  const [datosIniciales] = useState(inventarioService.obtenerItemsIniciales);
-  const [productos, setProductos] = useState(datosIniciales.productos);
-  const [materiales, setMateriales] = useState(datosIniciales.materiales);
-  const [cargando, setCargando] = useState(!inventarioService.esModoMock());
+  const [productos, setProductos] = useState([]);
+  const [materiales, setMateriales] = useState([]);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState(null);
 
-  useEffect(() => {
-    if (inventarioService.esModoMock()) return undefined;
-
-    let cancelado = false;
-
-    inventarioService
-      .listarItems()
-      .then((items) => {
-        if (cancelado) return;
-        setProductos(items.filter((item) => item.tipo !== "MATERIAL"));
-        setMateriales(items.filter((item) => item.tipo === "MATERIAL"));
-      })
-      .catch((error) => {
-        if (cancelado) return;
-        mostrarAviso(error?.message ?? "No se pudo cargar el inventario.", {
-          tono: "peligro",
-        });
-      })
-      .finally(() => {
-        if (!cancelado) setCargando(false);
-      });
-
-    return () => {
-      cancelado = true;
-    };
-  }, [mostrarAviso]);
-
-  /* ── Pestaña activa ── */
   const [pestana, setPestana] = useState("PRODUCTO"); // "PRODUCTO" | "MATERIAL"
-
-  /* ── Filtros ── */
-  const [busqueda,     setBusqueda]     = useState("");
-  const [categoria,    setCategoria]    = useState("");
-  const [color,        setColor]        = useState("");
-  const [soloSinStock, setSoloSinStock] = useState(false);
-
-  /* ── Paginación ── */
+  const [busqueda, setBusqueda] = useState("");
+  const [categoria, setCategoria] = useState("");
+  const [color, setColor] = useState("");
   const [pagina, setPagina] = useState(1);
 
-  /* ── Modales ── */
-  const [modal,          setModal]          = useState(null); // "nuevo" | "editar" | "confirmarEliminar"
-  const [itemSeleccionado, setItemSeleccionado] = useState(null);
+  const cargar = useCallback(async () => {
+    await Promise.resolve();
+    setCargando(true);
+    setError(null);
 
-  /* ── Datos de la pestaña activa ── */
-  const itemsBase = pestana === "PRODUCTO" ? productos : materiales;
+    try {
+      const [productosApi, variantesApi, materialesApi] = await Promise.all([
+        cargarTodasLasPaginas(listarProductos),
+        cargarTodasLasPaginas(listarVariantes),
+        cargarTodasLasPaginas(listarMateriales),
+      ]);
 
-  /* ── Todos los ítems (productos + materia prima) para ajustar stock ── */
-  const todosLosItems = useMemo(
-    () => [...productos, ...materiales],
-    [productos, materiales]
-  );
+      const variantesPorProducto = new Map();
+      variantesApi.forEach((variante) => {
+        const idProducto = idProductoDeVariante(variante);
+        if (idProducto == null) return;
 
-  /* ── Lista de categorías y colores para los filtros ── */
-  const categorias = useMemo(() => categoriasUnicas(itemsBase), [itemsBase]);
-  const colores     = useMemo(() => coloresUnicos(itemsBase),    [itemsBase]);
+        const clave = String(idProducto);
+        if (!variantesPorProducto.has(clave)) {
+          variantesPorProducto.set(clave, []);
+        }
+        variantesPorProducto.get(clave).push(normalizarVariante(variante));
+      });
 
-  /* ── Filtrado reactivo ── */
-  const itemsFiltrados = useMemo(() => {
-    const q = busqueda.toLowerCase().trim();
-    return itemsBase.filter((item) => {
-      if (q && !(item.descripcion ?? "").toLowerCase().includes(q)) return false;
-      if (categoria && item.categoria !== categoria)           return false;
-      if (color && item.color !== color)                       return false;
-      if (soloSinStock && Number(item.cantidad) !== 0)         return false;
+      setProductos(
+        productosApi.map((producto) =>
+          normalizarProducto(
+            producto,
+            variantesPorProducto.get(String(producto.id)) ?? []
+          )
+        )
+      );
+      setMateriales(materialesApi.map(normalizarMaterial));
+    } catch (err) {
+      const mensaje = err?.detalle || err?.message || "No se pudo cargar el catálogo.";
+      setError(mensaje);
+      mostrarAviso(mensaje, { tono: "peligro" });
+    } finally {
+      setCargando(false);
+    }
+  }, [mostrarAviso]);
+
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- carga inicial desde la API
+    cargar();
+  }, [cargar]);
+
+  const itemsProductos = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+
+    return productos.filter((producto) => {
+      if (categoria && producto.categoria !== categoria) return false;
+      if (
+        color &&
+        !producto.variantes.some((variante) => variante.color === color)
+      ) {
+        return false;
+      }
+      if (q && !textoProducto(producto).includes(q)) return false;
       return true;
     });
-  }, [itemsBase, busqueda, categoria, color, soloSinStock]);
+  }, [productos, busqueda, categoria, color]);
 
-  /* ── Resetear página cuando cambia algún filtro o pestaña ── */
+  const itemsMateriales = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+
+    return materiales.filter((material) => {
+      if (categoria && material.categoria !== categoria) return false;
+      if (q && !textoMaterial(material).includes(q)) return false;
+      return true;
+    });
+  }, [materiales, busqueda, categoria]);
+
+  const categorias = useMemo(() => {
+    const base = pestana === "PRODUCTO" ? productos : materiales;
+    return [...new Set(base.map((item) => item.categoria).filter(Boolean))].sort(
+      (a, b) => a.localeCompare(b, "es")
+    );
+  }, [pestana, productos, materiales]);
+
+  const colores = useMemo(() => {
+    if (pestana !== "PRODUCTO") return [];
+    return [
+      ...new Set(
+        productos.flatMap((producto) =>
+          producto.variantes.map((variante) => variante.color)
+        )
+      ),
+    ]
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b, "es"));
+  }, [pestana, productos]);
+
   function cambiarPestana(nueva) {
+    if (nueva === pestana) return;
     setPestana(nueva);
     setPagina(1);
     setBusqueda("");
     setCategoria("");
     setColor("");
-    setSoloSinStock(false);
   }
 
   function cambiarFiltro(setter) {
@@ -117,163 +301,30 @@ export function useInventario() {
     };
   }
 
-  /* ── Acciones de modales ── */
-  function abrirNuevo() {
-    setItemSeleccionado(null);
-    setModal("nuevo");
-  }
-
-  function abrirEditar(item) {
-    setItemSeleccionado(item);
-    setModal("editar");
-  }
-
-  function abrirConfirmarEliminar(item) {
-    setItemSeleccionado(item);
-    setModal("confirmarEliminar");
-  }
-
-  function cerrarModal() {
-    setModal(null);
-    setItemSeleccionado(null);
-  }
-
-  /** Setter de la lista que corresponde al tipo del ítem. */
-  function setterDe(tipo) {
-    return tipo === "MATERIAL" ? setMateriales : setProductos;
-  }
-
-  /**
-   * Crea un nuevo ítem en la pestaña que corresponda a su tipo.
-   * @param {object} datos — campos del formulario sin `id`.
-   */
-  async function crearItem(datos) {
-    try {
-      const nuevo = await inventarioService.crearItem(datos);
-      setterDe(nuevo.tipo)((prev) => [...prev, nuevo]);
-
-      /* Lleva al usuario a la pestaña del ítem creado, limpia los filtros y
-         salta a la última página para que el nuevo registro quede visible. */
-      const totalDestino =
-        (nuevo.tipo === "MATERIAL" ? materiales.length : productos.length) + 1;
-
-      setPestana(nuevo.tipo);
-      setBusqueda("");
-      setCategoria("");
-      setColor("");
-      setSoloSinStock(false);
-      setPagina(Math.max(1, Math.ceil(totalDestino / POR_PAGINA)));
-
-      mostrarAviso(
-        `"${nuevo.descripcion || "Ítem sin descripción"}" se agregó al inventario.`,
-        {
-          tono: "exito",
-        }
-      );
-      cerrarModal();
-    } catch (error) {
-      mostrarAviso(
-        error?.message ?? "No se pudo agregar el ítem al inventario.",
-        { tono: "peligro" }
-      );
-    }
-  }
-
-  /**
-   * Actualiza el ítem seleccionado conservando su id y tipo.
-   * @param {object} datos — campos del formulario (sin `id`).
-   */
-  async function editarItem(datos) {
-    if (!itemSeleccionado) return;
-
-    try {
-      const actualizado = await inventarioService.actualizarItem(
-        itemSeleccionado.id,
-        datos
-      );
-
-      setterDe(actualizado.tipo)((prev) =>
-        prev.map((item) =>
-          Number(item.id) === Number(actualizado.id) ? actualizado : item
-        )
-      );
-
-      mostrarAviso(
-        `"${actualizado.descripcion || "Ítem sin descripción"}" se actualizó correctamente.`,
-        {
-          tono: "exito",
-        }
-      );
-      cerrarModal();
-    } catch (error) {
-      mostrarAviso(error?.message ?? "No se pudo actualizar el ítem.", {
-        tono: "peligro",
-      });
-    }
-  }
-
-  /**
-   * Elimina un ítem por su id (después de la confirmación del usuario).
-   * @param {number} id
-   */
-  async function eliminarItem(id) {
-    const objetivo =
-      itemSeleccionado ??
-      todosLosItems.find((item) => Number(item.id) === Number(id));
-
-    try {
-      const eliminado = await inventarioService.eliminarItem(id);
-      const tipoObjetivo = eliminado?.tipo ?? objetivo?.tipo ?? pestana;
-      const descripcionObjetivo =
-        eliminado?.descripcion || objetivo?.descripcion || "El ítem";
-
-      setterDe(tipoObjetivo)((prev) =>
-        prev.filter((item) => Number(item.id) !== Number(id))
-      );
-
-      mostrarAviso(`"${descripcionObjetivo}" se eliminó del inventario.`, {
-        tono: "exito",
-      });
-      cerrarModal();
-    } catch (error) {
-      mostrarAviso(error?.message ?? "No se pudo eliminar el ítem.", {
-        tono: "peligro",
-      });
-    }
-  }
-
   return {
     /* datos */
     cargando,
-    itemsBase,
-    todosLosItems,
-    itemsFiltrados,
+    error,
+    recargar: cargar,
     cantidadProductos: productos.length,
     cantidadMateriales: materiales.length,
+    itemsProductos,
+    itemsMateriales,
     /* pestaña */
     pestana,
     cambiarPestana,
     /* filtros */
-    busqueda,     setBusqueda:     cambiarFiltro(setBusqueda),
-    categoria,    setCategoria:    cambiarFiltro(setCategoria),
-    color,        setColor:        cambiarFiltro(setColor),
-    soloSinStock, setSoloSinStock: cambiarFiltro(setSoloSinStock),
+    busqueda,
+    setBusqueda: cambiarFiltro(setBusqueda),
+    categoria,
+    setCategoria: cambiarFiltro(setCategoria),
+    color,
+    setColor: cambiarFiltro(setColor),
     categorias,
     colores,
     /* paginación */
     pagina,
     setPagina,
-    porPagina: POR_PAGINA,
-    /* modales */
-    modal,
-    itemSeleccionado,
-    abrirNuevo,
-    abrirEditar,
-    abrirConfirmarEliminar,
-    cerrarModal,
-    /* CRUD temporal (mock) */
-    crearItem,
-    editarItem,
-    eliminarItem,
+    porPagina: POR_PAGINA_CATALOGO,
   };
 }

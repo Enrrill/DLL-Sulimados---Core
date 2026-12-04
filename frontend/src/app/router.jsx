@@ -18,6 +18,11 @@ const InventarioPage = lazy(() =>
     default: m.InventarioPage,
   }))
 );
+const LotesPage = lazy(() =>
+  import("../features/inventario/pages/LotesPage").then((m) => ({
+    default: m.LotesPage,
+  }))
+);
 
 function CargandoModulo() {
   return (
@@ -43,6 +48,7 @@ export function AppRouter() {
             <Route path="/" element={<DashboardPage />} />
             {/* ── Módulo Inventario (feature/modulo-productos) ── */}
             <Route path="/inventario" element={<InventarioPage />} />
+            <Route path="/inventario/lotes" element={<LotesPage />} />
           </Route>
         </Route>
 

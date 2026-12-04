@@ -1,19 +1,14 @@
 /**
- * FiltrosInventario.jsx — Barra de filtros de la vista principal de inventario.
+ * FiltrosInventario.jsx — Barra de filtros de la vista de catálogo.
  *
  * Filtros disponibles:
- *   - Búsqueda en tiempo real por descripción (input text con etiqueta visible).
- *   - Selector de categoría (select nativo).
- *   - Selector de color (select nativo).
- *   - Casilla "Solo sin stock" (checkbox).
+ *   - Búsqueda por código/nombre/descripción (etiqueta "Buscar" visible).
+ *   - Selector de categoría.
+ *   - Selector de color (solo pestaña *Productos*; en *Materia prima* se oculta).
+ *   - Casilla "Solo sin stock" opcional (desactivada en la vista de catálogo).
  *
- * Props recibidas desde useInventario / InventarioPage:
- *   busqueda, setBusqueda
- *   categoria, setCategoria
- *   color, setColor
- *   soloSinStock, setSoloSinStock
- *   categorias   : string[] — lista dinámica para el select
- *   colores      : string[] — lista dinámica para el select
+ * El catálogo es de solo lectura: esta barra únicamente filtra en memoria los
+ * datos que ya devolvió la API.
  */
 
 import { useId } from "react";
@@ -24,20 +19,22 @@ const claseSelect =
   "focus:outline-none focus:border-marca-foco focus:ring-1 focus:ring-marca-foco " +
   "cursor-pointer transition-[border-color,box-shadow] duration-120";
 
-const claseEtiqueta =
-  "text-xs font-medium leading-none text-texto-secundario";
+const claseEtiqueta = "text-xs font-medium leading-none text-texto-secundario";
 
 export function FiltrosInventario({
   busqueda,
   setBusqueda,
   categoria,
   setCategoria,
-  color,
+  color = "",
   setColor,
-  soloSinStock,
+  soloSinStock = false,
   setSoloSinStock,
-  categorias,
-  colores,
+  categorias = [],
+  colores = [],
+  mostrarColor = true,
+  mostrarSinStock = false,
+  placeholderBusqueda = "Código, nombre o variante",
 }) {
   const idBase = useId();
   const idBusqueda = `${idBase}-busqueda`;
@@ -59,7 +56,6 @@ export function FiltrosInventario({
             "transition-[border-color,box-shadow] duration-120"
           }
         >
-          {/* Icono lupa inline para no depender de Icono.jsx (no existe "buscar") */}
           <svg
             viewBox="0 0 24 24"
             width={15}
@@ -81,7 +77,7 @@ export function FiltrosInventario({
             type="search"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Descripción del producto"
+            placeholder={placeholderBusqueda}
             className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-borde-fuerte"
           />
         </div>
@@ -108,38 +104,42 @@ export function FiltrosInventario({
         </select>
       </div>
 
-      {/* ── Selector Color ───────────────────────────────────────────── */}
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={idColor} className={claseEtiqueta}>
-          Color
-        </label>
-        <select
-          id={idColor}
-          value={color}
-          onChange={(e) => setColor(e.target.value)}
-          className={claseSelect}
-          aria-label="Filtrar por color"
-        >
-          <option value="">Todos</option>
-          {colores.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
-      </div>
+      {/* ── Selector Color (solo productos) ─────────────────────────── */}
+      {mostrarColor && (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={idColor} className={claseEtiqueta}>
+            Color
+          </label>
+          <select
+            id={idColor}
+            value={color}
+            onChange={(e) => setColor?.(e.target.value)}
+            className={claseSelect}
+            aria-label="Filtrar por color de variante"
+          >
+            <option value="">Todos</option>
+            {colores.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
-      {/* ── Casilla Solo sin stock ───────────────────────────────────── */}
-      <label className="flex h-9 cursor-pointer select-none items-center gap-2 text-sm text-texto">
-        <input
-          type="checkbox"
-          checked={soloSinStock}
-          onChange={(e) => setSoloSinStock(e.target.checked)}
-          className="size-4 cursor-pointer rounded accent-marca"
-          aria-label="Mostrar solo productos sin stock"
-        />
-        Solo sin stock
-      </label>
+      {/* ── Casilla Solo sin stock (opcional) ───────────────────────── */}
+      {mostrarSinStock && (
+        <label className="flex h-9 cursor-pointer select-none items-center gap-2 text-sm text-texto">
+          <input
+            type="checkbox"
+            checked={soloSinStock}
+            onChange={(e) => setSoloSinStock?.(e.target.checked)}
+            className="size-4 cursor-pointer rounded accent-marca"
+            aria-label="Mostrar solo productos sin stock"
+          />
+          Solo sin stock
+        </label>
+      )}
     </div>
   );
 }

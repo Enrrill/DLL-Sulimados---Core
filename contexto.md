@@ -76,7 +76,7 @@
   - Añadir `<label>` visible (`"Buscar"`) encima del input de búsqueda y alinear controles vertical y horizontalmente en `FiltrosInventario.jsx` sin mover la barra flotante ni alterar la dirección de `<select>` en el modal.
 - [x] **Paso 2 — Capa de servicios API:**
   - Mapear en `frontend/src/` (reutilizando `services/http.js` y `hooks/useAuth.js`) todos los endpoints `GET` de `/api/v1/catalog/` (`/categorias/`, `/subcategorias/`, `/unidades-medida/`, `/tallas/`, `/materiales/`, `/productos/`, `/variantes/`, `/servicios/`) y todos los endpoints de `/api/v1/inventory/` (`/lotes/`, `/guias-transferencia/`, `/movimientos/`, `/niveles-minimos/`, `/alertas-stock/`, `/stocks/consolidado/`, `/valorizacion/`), con paginación de 20, decimales como `string`, resolución de locales, helpers RBAC y manejo de errores `400`/`403`/`404`/`405`.
-- [ ] **Paso 3 — Catálogo solo lectura y Pantalla Lotes (`/inventario/lotes`):**
+- [x] **Paso 3 — Catálogo solo lectura y Pantalla Lotes (`/inventario/lotes`):**
   - Adaptar vista principal de Inventario: pestaña *Productos* conectada a `/catalog/productos/` y `/catalog/variantes/` mostrando stock/datos por `VarianteProducto` (`sku`, `talla`, `color`, `codigo_barras`), y pestaña *Materia prima* conectada a `/catalog/materiales/` (`codigo`, `nombre`, `categoria`, `unidad_medida`, `es_continuo`, `stock_minimo_global`, sin `color`), sin escrituras contra `/catalog/`.
   - Crear `/inventario/lotes`: listado paginado (20/pág) con filtros (`local`, `material`, `estado`, `vencimiento`: `vencido`/`vigente`/`sin_fecha`), columnas (`numero_lote`, `material_codigo` + `material_nombre`, `local_codigo`, `es_continuo`, `longitud_inicial`/`longitud_actual` solo si `es_continuo`, `costo_unitario` + `moneda`, `fecha_ingreso`, `fecha_vencimiento`/`es_vencido`, `estado`, `motivo_desperdicio` si `DESPERDICIO`), y acciones según rol:
     - Crear lote (`POST /lotes/`)
@@ -177,3 +177,69 @@
 - Pruebas de lógica ejecutadas (22 comprobaciones): suma decimal `0.1 + 0.2 = "0.30"`, paginación DRF, proyección `page`, RBAC por rol, mensajes `400/403/405`, totales de valorización y resolución de locales: todas OK.
 - `npm --prefix frontend run lint` (`oxlint`): `0` errores (`2` avisos preexistentes de React Compiler por `watch()` de React Hook Form).
 - `npm --prefix frontend run build` (`vite build`): `274` módulos transformados, `0` errores (`InventarioPage`: `32.34 kB`).
+
+### Paso 3 — Completado ✅
+
+**Archivos creados:**
+- `frontend/src/features/inventario/pages/LotesPage.jsx`
+  - Pantalla `/inventario/lotes` con cabecera, navegación, filtros, tabla y modales de acciones.
+- `frontend/src/features/inventario/hooks/useLotes.js`
+  - Listado paginado (`listarLotes`), filtros (`local`, `material`, `estado`, `vencimiento`), recarga por versión, resolución de locales y carga completa de materiales para los selectores.
+  - Acciones: `crear`, `registrarEntrada`, `registrarConsumo`, `marcarDesperdicio`, `cambiarEstado`; cierre del modal y recarga solo cuando la operación responde OK. Manejo de `400`/`403`/`404`/`405` sin reintentos.
+- `frontend/src/features/inventario/components/NavegacionInventario.jsx`
+  - Subnavegación de Inventario (Catálogo y Lotes activos; Transferencias, Movimientos, Niveles mínimos, Alertas, Consolidado y Valorización marcados como «Pronto»), filtrada por RBAC.
+- `frontend/src/features/inventario/components/FiltrosLotes.jsx`
+  - Selectores `local`, `material`, `estado` (incluye `DESPERDICIO` solo como filtro de lectura) y `vencimiento` (`vencido`/`vigente`/`sin_fecha`), más «Limpiar filtros».
+- `frontend/src/features/inventario/components/TablaLotes.jsx`
+  - Columnas: `numero_lote`, `material_codigo` + `material_nombre`, `local_codigo`, `es_continuo`, `longitud_inicial`/`longitud_actual` (solo continuos), `costo_unitario` + `moneda`, `fecha_ingreso`, `fecha_vencimiento` + badge `es_vencido`, `estado` y `motivo_desperdicio` (solo con estado `DESPERDICIO`).
+  - Acciones visibles según rol; Consumo deshabilitado en `VENCIDO`/`DESPERDICIO`; Desperdicio/Estado ocultos en `DESPERDICIO`.
+- `frontend/src/features/inventario/components/TablaCatalogoProductos.jsx`
+  - Productos del catálogo con desglose por `VarianteProducto` (`sku`, `talla`, `color`, `codigo_barras`); sin `precio`, `valor_stock` ni `unidad_medida` en el padre.
+- `frontend/src/features/inventario/components/TablaCatalogoMateriales.jsx`
+  - Materiales con `codigo`, `nombre`, `categoria`, `unidad_medida`, `es_continuo` y `stock_minimo_global`; sin columna `color`.
+- `frontend/src/features/inventario/components/PaginacionSimple.jsx`
+  - Controles ← / → reutilizados por catálogo y lotes.
+- `frontend/src/features/inventario/components/BadgeEstadoLote.jsx`
+  - Colores semánticos por estado, con `DESPERDICIO` destacado en rojo.
+- `frontend/src/features/inventario/components/ModalLote.jsx`
+  - `POST /inventory/lotes/`: `material`, `local`, `numero_lote`, `cantidad`, `costo_unitario`, `moneda` (`USD`/`VES`), `fecha_vencimiento` opcional y `origen` (`DIRECTA`/`COMPRA`/`TRANSFERENCIA`/`DEVOLUCION`).
+- `frontend/src/features/inventario/components/ModalEntradaLote.jsx`
+  - `POST /inventory/lotes/{id}/entrada/`: `cantidad`, `referencia`, `origen`.
+- `frontend/src/features/inventario/components/ModalConsumoLote.jsx`
+  - `POST /inventory/lotes/{id}/consumo/`: `cantidad`, `referencia`; salvaguarda si el lote está `VENCIDO` o en `DESPERDICIO`.
+- `frontend/src/features/inventario/components/ModalDesperdicioLote.jsx`
+  - `POST /inventory/lotes/{id}/marcar-desperdicio/` en dos pasos (formulario → confirmación explícita irreversible con descuento de stock). `motivo` obligatorio; `cantidad` obligatoria si `!es_continuo` y opcional si es continuo (vacío = todo el remanente).
+- `frontend/src/features/inventario/components/ModalEstadoLote.jsx`
+  - `PATCH /inventory/lotes/{id}/estado/` con `DISPONIBLE`, `CONSIGNADO`, `EN_TRANSITO`, `RESERVADO`, `DANADO` o `VENCIDO`; nunca `DESPERDICIO`.
+- `frontend/src/features/inventario/utils/lotes.js`
+  - Opciones de origen/estado y etiquetas seguras para lotes (`material_codigo`, `material_nombre`, `es_continuo`).
+
+**Archivos modificados:**
+- `frontend/src/features/inventario/pages/InventarioPage.jsx`
+  - Reescrita como catálogo de solo lectura: pestañas *Productos* (`/catalog/productos/` + `/catalog/variantes/`) y *Materia prima* (`/catalog/materiales/`).
+  - Eliminados el botón de alta, `ModalProducto` y `ModalConfirmacion` de esta página (no hay POST/PUT/PATCH/DELETE contra `/catalog/`).
+  - Añadida `NavegacionInventario` y botón «Actualizar» de recarga.
+- `frontend/src/features/inventario/hooks/useInventario.js`
+  - Reescrito sin `inventarioLegacyService` ni `mockData`: carga todas las páginas de productos, variantes y materiales, normaliza categorías/unidades/tallas, agrupa variantes por producto y filtra en memoria por búsqueda, categoría y color de variante.
+- `frontend/src/features/inventario/components/FiltrosInventario.jsx`
+  - Conserva la etiqueta visible «Buscar» y la alineación del Paso 1; `Color` ahora es opcional (`mostrarColor`) y la casilla «Solo sin stock» quedó desactivada en el catálogo de solo lectura.
+- `frontend/src/features/inventario/api/inventarioService.js`
+  - Añadidos `ORIGENES_LOTE` y `ESTADOS_CAMBIO_LOTE`; `crearLote` convierte `cantidad` a string decimal junto a las longitudes y el costo.
+- `frontend/src/app/router.jsx`
+  - Nueva ruta `/inventario/lotes` con carga diferida de `LotesPage`.
+- `frontend/src/app/layout/Sidebar.jsx`
+  - El módulo Inventario ahora también aparece para el rol `vendedor` (acceso de solo lectura), coherente con la matriz RBAC de Catálogo/Lotes.
+
+**Archivos eliminados:**
+- `frontend/src/features/inventario/api/inventarioLegacyService.js` (ya sin referencias; usaba el modelo plano y `mockData`).
+- `frontend/src/features/inventario/api/mockData.js` (solo lo consumía el servicio legacy).
+
+**Notas de alcance:**
+- `ModalAjusteStock.jsx` permanece intacto para Auditoría (no se monta desde Inventario).
+- `ModalProducto.jsx` se conserva en el repositorio, pero ya no se monta desde `InventarioPage`; no ejecuta HTTP.
+- No se envía `PUT`/`PATCH` genérico ni `DELETE` sobre `/inventory/lotes/`; el único `PATCH` es `…/estado/`.
+- Las subvistas de Inventario aún no implementadas se muestran como «Pronto» con aviso, evitando rutas rotas hasta los Pasos 4 y 5.
+
+**Verificación tras Paso 3:**
+- `npm --prefix frontend run lint` (`oxlint`): `0` errores (`2` avisos preexistentes de React Compiler en `ModalProducto` y `ModalAjusteStock`).
+- `npm --prefix frontend run build` (`vite build`): `289` módulos transformados, `0` errores (`InventarioPage`: `15.31 kB`, `LotesPage`: `34.48 kB`).

@@ -91,6 +91,17 @@ export const ESTADOS_LOTE = Object.freeze([
 /** `DESPERDICIO` solo se alcanza por la acción irreversible `marcar-desperdicio`. */
 export const ESTADO_LOTE_DESPERDICIO = "DESPERDICIO";
 
+/** Orígenes admitidos al crear un lote o registrar una entrada. */
+export const ORIGENES_LOTE = Object.freeze([
+  "DIRECTA",
+  "COMPRA",
+  "TRANSFERENCIA",
+  "DEVOLUCION",
+]);
+
+/** Estados que acepta el cambio de estado manual (nunca `DESPERDICIO`). */
+export const ESTADOS_CAMBIO_LOTE = ESTADOS_LOTE;
+
 export const ESTADOS_GUIA = Object.freeze([
   "BORRADOR",
   "EN_TRANSITO",
@@ -183,6 +194,7 @@ export async function obtenerLote(id) {
  */
 export async function crearLote(datos) {
   const cuerpo = conDecimales(datos, [
+    "cantidad",
     "longitud_inicial",
     "longitud_actual",
     "costo_unitario",
