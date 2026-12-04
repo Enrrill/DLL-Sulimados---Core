@@ -26,8 +26,11 @@ known_first_party = ["backend"]
 skip = ["venv", "node_modules", "migrations"]
 
 [tool.pytest.ini_options]
-DJANGO_SETTINGS_MODULE = "backend.config.settings"
+# settings_test aísla la suite de .env/Neon y usa un hasher rápido.
+DJANGO_SETTINGS_MODULE = "backend.config.settings_test"
 pythonpath = ["."]
 python_files = ["test_*.py", "tests.py"]
 testpaths = ["backend", "tests"]
-addopts = "-ra --strict-markers"
+addopts = "-ra --strict-markers --reuse-db"
+# Si un test tarda más de 120 s, pytest vuelca la traza (anti-cuelgues).
+faulthandler_timeout = 120

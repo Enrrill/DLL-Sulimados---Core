@@ -78,6 +78,18 @@ Refs: RF-XX
 
 ---
 
+## 🧪 Pruebas
+
+- La suite usa `backend.config.settings_test` (configurado en `pyproject.toml`).
+- Prohibido ejecutar tests contra Neon o contra el `.env` de producción; requieren PostgreSQL local.
+- Datos compartidos e inmutables en `setUpTestData`; estado mutable por test en `setUp`.
+- No crear usuarios en `setUp` salvo justificación explícita.
+- `--reuse-db` está activo; usar `pytest --create-db` tras cambiar migraciones.
+- Presupuesto: suite completa < 2 min; un archivo < 30 s.
+- Reglas completas: `docs/15-normas-de-pruebas.md`.
+
+---
+
 ## ⚡ Comandos Rápidos
 
 ```bash
@@ -92,7 +104,8 @@ DATABASE_URL=$DATABASE_URL_UNPOOLED python manage.py migrate
 
 # Calidad y pruebas
 flake8 backend/ manage.py
-pytest
+pytest                  # settings_test + PostgreSQL local
+pytest --create-db      # tras cambios de migraciones
 
 # Frontend
 cd frontend

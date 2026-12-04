@@ -1,4 +1,4 @@
-"""Pruebas del módulo inventario."""
+"""Pruebas de creación de los modelos del módulo inventario."""
 
 from decimal import Decimal
 
