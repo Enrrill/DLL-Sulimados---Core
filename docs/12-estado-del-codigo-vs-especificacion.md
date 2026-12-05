@@ -7,8 +7,8 @@ tags:
   - especificacion
   - trazabilidad
 created: 2026-11-15
-updated: 2026-11-25
-version: 0.2
+updated: 2026-12-04
+version: 0.3
 ---
 
 # 12 Estado del código vs especificación
@@ -23,7 +23,7 @@ Tras la consolidación de esquemas canónicos (`backend.common.pgschema`), los m
 | --- | --- | --- |
 | **Infraestructura Django / Neon** | **Conforme** | Django 6.1 (`backend/config/settings.py`) + PostgreSQL en Neon (`DATABASE_URL` con PgBouncer para la app y `DATABASE_URL_UNPOOLED` para migraciones). |
 | **Aislamiento por esquemas** | **Conforme** | 10 esquemas PostgreSQL (`nucleo`, `auditoria`, `catalogo`, `inventario`, `compras`, `produccion`, `ventas`, `precios`, `rrhh`, `documentos`) implementados con `Meta.db_table` calificado y `backend.common.pgschema`. `reports` no posee tablas. |
-| **Tablas y migraciones en Neon** | **Conforme (47 dominio + 7 Django)** | Las 45 tablas de negocio + 2 M2M (`nucleo.usuario_groups`, `nucleo.usuario_user_permissions`) + 7 tablas Django en `public` están migradas en Neon (`makemigrations --check --dry-run` sin cambios). |
+| **Tablas y migraciones en Neon** | **Conforme (47 dominio + 9 en `public`)** | Las 45 tablas de negocio + 2 M2M (`nucleo.usuario_groups`, `nucleo.usuario_user_permissions`) + 7 tablas Django y 2 de `token_blacklist` en `public` están migradas en Neon (`makemigrations --check --dry-run` sin cambios). |
 | **Constraints `CHECK` y `UNIQUE`** | **Conforme** | Todas las enumeraciones `TextChoices` de los 10 módulos tienen su `CheckConstraint` correspondiente en BD; reglas XOR y montos/cantidades positivas validadas por `CHECK`. |
 | **Scripts SQL y Seeders** | **Conforme** | `database/01_nucleo.sql`..`10_documentos.sql` alineados con Django/Neon; seeders maestros (`01_seed_nucleo.sql`, `02_seed_catalogo_inventario.sql`, maestros de `03` y `04`) cargados en Neon `production`. |
 | **Documentación de BD (`06*`, `06b*`, `07`)** | **Sincronizada** | ERDs (`06.1`–`06.11`) y DDLs (`06b.1`–`06b.11`) actualizados al diseño unificado (`activo`, `es_global`, `USD`/`VES`, rol embebido en `nucleo.usuario`). |

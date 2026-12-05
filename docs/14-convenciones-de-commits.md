@@ -134,6 +134,7 @@ El **Grupo de Gestión** verifica en cada PR:
 5. ¿Existe una línea en blanco entre el título y el cuerpo?
 6. ¿El cuerpo detalla los cambios (en viñetas para múltiples cambios o en párrafos limpios) y aporta el porqué?
 7. ¿Se incluye la referencia al requerimiento (`Refs: RF-XX`) cuando aplica?
+8. ¿El PR incluye tests y reporta el comando y el tiempo de la suite? (ver [15 Normas de pruebas](15-normas-de-pruebas.md)).
 
 Si algún commit no cumple, el autor debe corregirlo con `git commit --amend` o rebase interactivo en su rama `feature/*` antes de la aprobación final.
 
@@ -141,6 +142,7 @@ Si algún commit no cumple, el autor debe corregirlo con `git commit --amend` o 
 
 - [10 Git Flow y normas del equipo](10-git-flow-y-normas-del-equipo.md)
 - [11 Normas de código y POO](11-normas-de-codigo-y-poo.md)
+- [15 Normas de pruebas](15-normas-de-pruebas.md)
 - [00 Índice del sistema](00-indice-del-sistema.md)
 - [03 Requerimientos del sistema](03-requerimientos-del-sistema.md)
 - [Git Flow](referencias/git-flow.md)
