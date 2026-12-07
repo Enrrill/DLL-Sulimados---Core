@@ -212,11 +212,12 @@ export function useLotes() {
         mostrarAviso(mensajeExito, { tono: "exito" });
         cerrarAccion();
         recargar();
-        return true;
+        return { ok: true };
       } catch (err) {
         const normalizado = manejarErrorHttp(err);
-        mostrarAviso(mensajeDe(normalizado), { tono: "peligro" });
-        return false;
+        const mensaje = mensajeDe(normalizado);
+        mostrarAviso(mensaje, { tono: "peligro" });
+        return { ok: false, mensaje };
       }
     },
     [cerrarAccion, mostrarAviso, recargar]
@@ -227,9 +228,9 @@ export function useLotes() {
       ejecutar(
         () => crearLote(datos),
         `Lote "${datos.numero_lote}" creado correctamente.`
-      ).then((ok) => {
-        if (ok) setPagina(1);
-        return ok;
+      ).then((resultado) => {
+        if (resultado.ok) setPagina(1);
+        return resultado;
       }),
     [ejecutar]
   );

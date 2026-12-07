@@ -113,6 +113,7 @@ class LoteViewSet(viewsets.ModelViewSet):
             )
         except ValueError as exc:
             raise ValidationError({"detail": str(exc)})
+        lote.refresh_from_db()
         return Response(
             LoteSerializer(lote).data, status=status.HTTP_201_CREATED
         )

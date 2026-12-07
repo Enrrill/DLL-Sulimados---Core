@@ -83,6 +83,7 @@ export function ContenidoLotes({ titulo, navegacion: Navegacion, descripcion }) 
         <ModalLote
           opcionesMaterial={lotes.opcionesMaterial}
           opcionesLocal={lotes.opcionesLocal}
+          localInicial={lotes.localActivo ?? ""}
           onGuardar={lotes.crear}
           onCerrar={lotes.cerrarAccion}
         />
