@@ -26,7 +26,7 @@ import {
   resolverLocales,
 } from "../../../services/locales";
 import { paginaVacia } from "../../../utils/paginacion";
-import { listarMateriales } from "../../catalogo/api/catalogoService";
+import { listarMateriales } from "../api/inventarioService";
 import {
   cambiarEstadoLote,
   crearLote,

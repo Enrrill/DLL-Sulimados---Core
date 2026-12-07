@@ -24,13 +24,14 @@ import {
   ordenarLocales,
 } from "../../../services/locales";
 import { paginaVacia } from "../../../utils/paginacion";
-import { listarUnidadesMedida, listarVariantes } from "../../catalogo/api/catalogoService";
 import {
   actualizarGuiaTransferencia,
   crearGuiaTransferencia,
   despacharGuiaTransferencia,
   listarGuiasTransferencia,
   listarLotes,
+  listarUnidadesMedida,
+  listarVariantes,
   obtenerGuiaTransferencia,
   recibirGuiaTransferencia,
   rechazarGuiaTransferencia,

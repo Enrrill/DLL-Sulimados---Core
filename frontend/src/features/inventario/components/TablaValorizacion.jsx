@@ -3,7 +3,8 @@
  *
  * Columnas: local, material, cantidad disponible, costo promedio, valor total
  * y moneda. Los montos son strings de la API y se formatean con
- * `decimales.js`; la suma del pie también usa BigInt escalado.
+ * `decimales.js`. El total del pie lo entrega el backend; mientras no lo
+ * incluya en la respuesta se muestra únicamente `—` (sin cálculo local).
  */
 
 import {
@@ -26,7 +27,7 @@ export function TablaValorizacion({
   paginaInfo,
   setPagina,
   moneda = "USD",
-  totalPagina = "0.00",
+  total = null,
   cargando = false,
   error = null,
   onReintentar,
@@ -104,7 +105,16 @@ export function TablaValorizacion({
             Total de la página ({moneda})
           </p>
           <p className="text-base font-semibold tabular-nums text-texto">
-            {monto(totalPagina)} <span className="text-sm font-medium text-texto-secundario">{moneda}</span>
+            {total === null || total === undefined || total === "" ? (
+              "—"
+            ) : (
+              <>
+                {monto(total)}{" "}
+                <span className="text-sm font-medium text-texto-secundario">
+                  {moneda}
+                </span>
+              </>
+            )}
           </p>
         </div>
 

@@ -42,6 +42,12 @@
  *   VALORIZACIÓN
  *     GET /inventory/valorizacion/                   → página (20)
  *
+ *   CATÁLOGO (SOLO LECTURA, usado por los selectores de inventario)
+ *     GET /catalog/materiales/
+ *     GET /catalog/productos/
+ *     GET /catalog/variantes/
+ *     GET /catalog/unidades-medida/
+ *
  * Decimales: todos los campos `DecimalField` viajan como string
  * ("12.5000", "45.00"). Este módulo no los convierte a `Number`; para
  * totalizar se usa `utils/decimales.js` (BigInt escalado).
@@ -50,7 +56,6 @@
 import { http } from "../../../services/http";
 import { ErrorApi, peticion } from "../../../services/errores";
 import { limpiarParametros } from "../../../utils/consulta";
-import { sumarDecimales } from "../../../utils/decimales";
 import {
   extraerResultados,
   normalizarPagina,
@@ -77,6 +82,14 @@ export const RUTAS_INVENTARIO = Object.freeze({
   alertasStock: "/inventory/alertas-stock/",
   stockConsolidado: "/inventory/stocks/consolidado/",
   valorizacion: "/inventory/valorizacion/",
+});
+
+/** Rutas de catálogo consumidas en modo lectura por los selectores. */
+export const RUTAS_CATALOGO_INVENTARIO = Object.freeze({
+  materiales: "/catalog/materiales/",
+  productos: "/catalog/productos/",
+  variantes: "/catalog/variantes/",
+  unidadesMedida: "/catalog/unidades-medida/",
 });
 
 export const ESTADOS_LOTE = Object.freeze([
@@ -568,37 +581,73 @@ export function listarStocksConsolidado(filtros = {}) {
  * Cada fila: `local`, `material_id`, `material`, `cantidad_disponible`,
  * `costo_promedio`, `valor_total` (strings) y `moneda` (`"USD"`).
  *
+ * El total NO se calcula en el frontend: se expone `total`, que solo trae
+ * valor si el backend lo incluye en la respuesta (`data.total`) y es `null`
+ * en caso contrario.
+ *
  * Solo `admin` / `gerente`.
  */
-export function listarValorizacion(filtros = {}) {
-  return listar(
-    RUTAS_INVENTARIO.valorizacion,
-    filtros,
+export async function listarValorizacion(filtros = {}) {
+  const { page = 1, ...resto } = filtros;
+  const params = limpiarParametros({ ...resto, ...parametrosPagina(page) });
+
+  const { data } = await peticion(
+    http.get(RUTAS_INVENTARIO.valorizacion, { params }),
     "No se pudo cargar la valorización del inventario."
+  );
+
+  const pagina = normalizarPagina(data, page);
+  const total = data && !Array.isArray(data) ? data.total : undefined;
+
+  return {
+    ...pagina,
+    total: total === undefined || total === null || total === "" ? null : String(total),
+  };
+}
+
+/* ───────────────────── CATÁLOGO (SOLO LECTURA) ─────────────────────── */
+
+/**
+ * Materiales del catálogo: `codigo`, `nombre`, `categoria`, `unidad_medida`,
+ * `es_continuo`, `stock_minimo_global` (string decimal), sin `color`.
+ */
+export function listarMateriales(filtros = {}) {
+  return listar(
+    RUTAS_CATALOGO_INVENTARIO.materiales,
+    filtros,
+    "No se pudieron cargar los materiales."
   );
 }
 
 /**
- * Suma `valor_total` (siempre USD) con aritmética decimal segura.
- * @param {object[]|object} filas — lista o página normalizada de DRF.
- * @param {string} [moneda="USD"]
- * @returns {string} total con 2 decimales
+ * Productos: `codigo`, `nombre`, `descripcion`, `subcategoria`, `tipo`
+ * (TERMINADO | SEMITERMINADO | SERVICIO). Sin precio ni stock propio.
  */
-export function totalValorizacion(filas = [], moneda = "USD") {
-  const lista = Array.isArray(filas) ? filas : extraerResultados(filas);
-  const buscada = String(moneda ?? "USD").toUpperCase();
-  const valores = lista
-    .filter((fila) => String(fila?.moneda ?? "USD").toUpperCase() === buscada)
-    .map((fila) => fila?.valor_total);
-
-  return sumarDecimales(valores, 2);
+export function listarProductos(filtros = {}) {
+  return listar(
+    RUTAS_CATALOGO_INVENTARIO.productos,
+    filtros,
+    "No se pudieron cargar los productos."
+  );
 }
 
 /**
- * Compatibilidad: suma `valor_total` en USD.
- * @param {object[]|object} filas
- * @returns {string} total con 2 decimales
+ * Variantes stockeables: `producto`, `talla`, `color`, `sku`, `codigo_barras`.
+ * El stock de un producto terminado se consulta por variante.
  */
-export function totalValorizacionUSD(filas = []) {
-  return totalValorizacion(filas, "USD");
+export function listarVariantes(filtros = {}) {
+  return listar(
+    RUTAS_CATALOGO_INVENTARIO.variantes,
+    filtros,
+    "No se pudieron cargar las variantes."
+  );
+}
+
+/** Unidades de medida (`codigo`, `nombre`, `permite_decimales`). */
+export function listarUnidadesMedida(filtros = {}) {
+  return listar(
+    RUTAS_CATALOGO_INVENTARIO.unidadesMedida,
+    filtros,
+    "No se pudieron cargar las unidades de medida."
+  );
 }

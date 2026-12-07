@@ -2,9 +2,8 @@
  * useValorizacion.js — Valorización del inventario (paginada).
  *
  * `GET /inventory/valorizacion/` con filtros `local` y `material`. Los montos
- * siempre se expresan en USD. El total de la página se calcula con
- * `totalValorizacion()` (BigInt escalado); nunca se usa `Number()` para
- * montos.
+ * siempre se expresan en USD. El total NO se calcula aquí: se toma del
+ * backend (`paginaInfo.total`) y queda en `null` mientras la API no lo envíe.
  *
  * Solo `admin` / `gerente` (la pantalla bloquea el acceso directo).
  */
@@ -18,7 +17,7 @@ import {
   ordenarLocales,
 } from "../../../services/locales";
 import { paginaVacia } from "../../../utils/paginacion";
-import { listarValorizacion, totalValorizacion } from "../api/inventarioService";
+import { listarValorizacion } from "../api/inventarioService";
 import { useCatalogosInventario } from "./useCatalogosInventario";
 
 const FILTROS_INICIALES = Object.freeze({
@@ -31,6 +30,7 @@ export function useValorizacion() {
 
   const [filas, setFilas] = useState([]);
   const [paginaInfo, setPaginaInfo] = useState(() => paginaVacia());
+  const [total, setTotal] = useState(null);
   const [pagina, setPagina] = useState(1);
   const [filtros, setFiltros] = useState(FILTROS_INICIALES);
   const [cargando, setCargando] = useState(true);
@@ -53,6 +53,7 @@ export function useValorizacion() {
 
       setFilas(info.results);
       setPaginaInfo(info);
+      setTotal(info.total ?? null);
     } catch (err) {
       const normalizado = manejarErrorHttp(err, {
         al404: () => {
@@ -69,6 +70,7 @@ export function useValorizacion() {
       setError(normalizado.message);
       setFilas([]);
       setPaginaInfo(paginaVacia());
+      setTotal(null);
     } finally {
       setCargando(false);
     }
@@ -84,8 +86,6 @@ export function useValorizacion() {
     extraerLocalesDeRegistros(filas).forEach((local) => agregarLocal(lista, local));
     return opcionesLocales(ordenarLocales(lista));
   }, [locales, filas]);
-
-  const totalPagina = useMemo(() => totalValorizacion(filas, "USD"), [filas]);
 
   const cambiarFiltro = useCallback((campo) => {
     return (valor) => {
@@ -112,6 +112,6 @@ export function useValorizacion() {
     recargar,
     opcionesLocal,
     opcionesMaterial,
-    totalPagina,
+    total,
   };
 }

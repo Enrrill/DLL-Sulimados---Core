@@ -20,7 +20,7 @@ import {
   listarMateriales,
   listarProductos,
   listarVariantes,
-} from "../../catalogo/api/catalogoService";
+} from "../api/inventarioService";
 
 export const POR_PAGINA_CATALOGO = 20;
 
