@@ -18,7 +18,7 @@
  *   onCerrar  : fn
  */
 
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Button } from "../../../components/Button";
@@ -66,7 +66,7 @@ export function ModalAjusteStock({ items = [], onGuardar, onCerrar }) {
     handleSubmit,
     setValue,
     setError,
-    watch,
+    control,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(esquemaAjuste),
@@ -79,9 +79,9 @@ export function ModalAjusteStock({ items = [], onGuardar, onCerrar }) {
     mode: "onTouched",
   });
 
-  const itemId = watch("itemId");
-  const direccion = watch("direccion");
-  const cantidadTexto = watch("cantidad");
+  const itemId = useWatch({ control, name: "itemId" });
+  const direccion = useWatch({ control, name: "direccion" });
+  const cantidadTexto = useWatch({ control, name: "cantidad" });
 
   const itemSeleccionado = items.find(
     (item) => String(item.id) === String(itemId)

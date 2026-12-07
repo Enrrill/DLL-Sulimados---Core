@@ -20,7 +20,7 @@
  */
 
 import { useMemo } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Button } from "../../../components/Button";
@@ -126,7 +126,7 @@ export function ModalProducto({
     register,
     handleSubmit,
     setValue,
-    watch,
+    control,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(esquema),
@@ -154,8 +154,8 @@ export function ModalProducto({
     mode: "onTouched",
   });
 
-  const tipo = watch("tipo");
-  const color = watch("color");
+  const tipo = useWatch({ control, name: "tipo" });
+  const color = useWatch({ control, name: "color" });
 
   /* ── Opciones dinámicas: conserva valores antiguos al editar ── */
   const opcionesCategoria = useMemo(() => {
