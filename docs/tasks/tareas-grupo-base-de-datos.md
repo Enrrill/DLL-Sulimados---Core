@@ -113,9 +113,9 @@ Documento operativo para la distribución del trabajo del **Grupo de Base de Dat
   - [x] Implementar `Servicio` (`catalog_servicio`): nombre, descripción, unidad_medida.
 - [x] **Módulo `inventory`:**
   - [x] Implementar `Stock` (`inventory_stock`): local (`ForeignKey('core.Local')`), variante (`ForeignKey`), material (`ForeignKey`, null=True), cantidad_disponible, cantidad_reservada.
-  - [x] Implementar `Lote` (`inventory_lote`): material (`ForeignKey`), local (`ForeignKey('core.Local')`), numero_lote, longitud_inicial (para rollos de tela/vinil), longitud_actual, costo_unitario, fecha_vencimiento/ingreso.
-  - [x] Implementar `MovimientoStock` (`inventory_movimiento_stock`): tipo (`ENTRADA`, `SALIDA`, `TRANSFERENCIA`), local, cantidad, referencia.
-  - [x] Implementar `GuiaTransferencia` y `LineaGuiaTransferencia` (`inventory_guia_transferencia`, `inventory_linea_guia`): codigo_guia (convención ES, antes tracking_code), local_origen, local_destino, estado (`BORRADOR`, `EN_TRANSITO`, `RECIBIDA`, `RECHAZADA`).
+  - [x] Implementar `Lote` (`inventory_lote`): material (`ForeignKey`), local (`ForeignKey('core.Local')`), numero_lote, longitud_inicial (para rollos de tela/vinil), longitud_actual, costo_unitario, fecha_vencimiento/ingreso, estado (`DISPONIBLE`…`DESPERDICIO`) y motivo_desperdicio.
+  - [x] Implementar `MovimientoStock` (`inventory_movimiento_stock`): tipo (`ENTRADA`, `SALIDA`, `TRANSFERENCIA`), local, material/variante (XOR, ambos nulos en históricos), cantidad, referencia, con índices por ítem y fecha.
+  - [x] Implementar `GuiaTransferencia` y `LineaGuiaTransferencia` (`inventory_guia_transferencia`, `inventory_linea_guia`): codigo_guia (convención ES, antes tracking_code), local_origen, local_destino, estado (`BORRADOR`, `EN_TRANSITO`, `RECIBIDA`, `RECHAZADA`), motivo_rechazo y cantidad_recibida (con `CHECK`).
   - [x] Implementar `NivelMinimo` (`inventory_nivel_minimo`): local, producto/material, cantidad_minima_alerta.
 
 #### 🌱 Seeders Iniciales (`database/seeders/02_seed_catalogo_inventario.sql`)

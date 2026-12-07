@@ -141,11 +141,14 @@ La aplicación web estará accesible en `http://localhost:5173`, con proxy autom
 | `python manage.py migrate` | Aplicar las migraciones |
 | `python manage.py createsuperuser` | Crear el usuario administrador inicial |
 | `python manage.py runserver` | Levantar el servidor de desarrollo |
-| `pytest` | Ejecutar la suite de pruebas unitarias |
+| `pytest` | Ejecutar la suite con `settings_test` y PostgreSQL local |
+| `pytest --create-db` | Reconstruir la BD de test tras cambiar migraciones |
 | `flake8 backend/` | Verificar cumplimiento de PEP 8 y estilo |
 | `black --check backend/` | Comprobar formateo de código |
 | `cd frontend && npm run dev` | Iniciar servidor de desarrollo Vite |
 | `cd frontend && npm run build` | Compilar frontend para producción |
+
+> `pytest` usa `backend.config.settings_test`: ignora `DATABASE_URL`, exige PostgreSQL local y emplea un hasher rápido. No ejecutes la suite contra Neon. Las reglas completas están en [15 Normas de pruebas](15-normas-de-pruebas.md).
 
 ## Estructura del repositorio
 
@@ -177,7 +180,7 @@ Los equipos trabajan con ramas `feature/*` derivadas de `develop`; el flujo comp
 
 | Ambiente | Propósito | Notas |
 | --- | --- | --- |
-| `dev` | Desarrollo local | PostgreSQL local o SQLite para pruebas rápidas |
+| `dev` | Desarrollo local | PostgreSQL local (obligatorio para migraciones y tests) |
 | `staging` | Pruebas de integración | Opcional |
 | `prod` | Servidor central | Credenciales y `SECRET_KEY` propias, `DEBUG=False` |
 
