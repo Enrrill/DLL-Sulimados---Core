@@ -50,6 +50,20 @@ function entidadDePestana(pestana, atributo) {
   return atributo;
 }
 
+const ETIQUETA_NUEVO_ATRIBUTO = {
+  categoria: "Nueva categoría",
+  subcategoria: "Nueva subcategoría",
+  unidad: "Nueva unidad de medida",
+  talla: "Nueva talla",
+};
+
+function etiquetaDeNuevo(pestana, atributo) {
+  if (pestana === "PRODUCTO") return "Nuevo producto";
+  if (pestana === "MATERIAL") return "Nuevo material";
+  if (pestana === "SERVICIO") return "Nuevo servicio";
+  return ETIQUETA_NUEVO_ATRIBUTO[atributo] ?? "Nuevo registro";
+}
+
 function Pestana({ activa, onClick, children }) {
   return (
     <button
@@ -96,11 +110,7 @@ export function CatalogoPage() {
   }
 
   function etiquetaNuevo() {
-    if (catalogo.pestana === "PRODUCTO") return "Nuevo producto";
-    if (catalogo.pestana === "MATERIAL") return "Nuevo material";
-    if (catalogo.pestana === "SERVICIO") return "Nuevo servicio";
-    const etiqueta = ATRIBUTOS.find((a) => a.clave === atributo)?.etiqueta;
-    return `Nueva ${etiqueta?.toLowerCase() ?? "entrada"}`;
+    return etiquetaDeNuevo(catalogo.pestana, atributo);
   }
 
   return (

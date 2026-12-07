@@ -115,6 +115,7 @@ function camposDe(entidad, opciones, extra) {
           nombre: "stock_minimo_global",
           etiqueta: "Stock mínimo global",
           tipo: "numero",
+          nullable: true,
           placeholder: "0",
           ayuda: "Opcional. Umbral de reposición a nivel global.",
         },
@@ -415,8 +416,10 @@ export function ModalCatalogo({
       }
 
       if (valor === "" || valor == null) {
-        /* Los selectores opcionales se envían como null. */
-        if (campo.tipo === "select") cuerpo[campo.nombre] = null;
+        /* Los campos opcionales anulables se envían como null para poder limpiarlos al editar. */
+        if (campo.tipo === "select" || campo.nullable) {
+          cuerpo[campo.nombre] = null;
+        }
         return;
       }
 
