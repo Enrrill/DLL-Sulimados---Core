@@ -25,12 +25,13 @@ def user(db):
     )
 
 
-def do_login(username, password):
+def do_login(username, password, ip_address="127.0.0.1"):
     """Envía un login a la vista y retorna la respuesta."""
     request = APIRequestFactory().post(
         "/login/",
         {"nombre_usuario": username, "password": password},
         format="json",
+        REMOTE_ADDR=ip_address,
     )
     return LoginView.as_view()(request)
 
@@ -59,6 +60,15 @@ def test_locks_after_five_failures(user):
     assert response.status_code == 429
 
 
+def test_unknown_user_locks_after_five_failures(db):
+    """Un usuario inexistente tambien recibe 429 tras cinco fallos."""
+    for _ in range(5):
+        response = do_login("no-existe", "clave-mala")
+        assert response.status_code == 401
+    response = do_login("no-existe", "clave-mala")
+    assert response.status_code == 429
+
+
 def test_locked_user_stays_locked_with_correct_password(user):
     """Un usuario bloqueado no entra ni con la clave correcta."""
     for _ in range(5):
@@ -67,9 +77,19 @@ def test_locked_user_stays_locked_with_correct_password(user):
     assert response.status_code == 429
 
 
+def test_lock_is_isolated_by_ip(user):
+    """El bloqueo desde una IP no bloquea al usuario desde otra IP."""
+    for _ in range(5):
+        do_login("prueba", "clave-mala", "10.0.0.1")
+    blocked = do_login("prueba", "Clave-De-Prueba-123", "10.0.0.1")
+    allowed = do_login("prueba", "Clave-De-Prueba-123", "10.0.0.2")
+    assert blocked.status_code == 429
+    assert allowed.status_code == 200
+
+
 def test_successful_login_resets_counter(user):
     """Un login exitoso reinicia el contador de fallos."""
     do_login("prueba", "clave-mala")
     do_login("prueba", "clave-mala")
     do_login("prueba", "Clave-De-Prueba-123")
-    assert LoginAttemptService("prueba").register_failure() == 1
+    assert LoginAttemptService("prueba", "127.0.0.1").register_failure() == 1

@@ -9,12 +9,13 @@ class LoginAttemptService:
     Cuenta los fallos en la cache e indica si el usuario esta bloqueado.
     """
 
-    def __init__(self, username):
+    def __init__(self, username, ip_address=""):
         """Prepara el servicio para un usuario.
         Recibe el nombre de usuario escrito en el login y no retorna nada.
         """
 
         self.username = username.strip().lower()
+        self.ip_address = str(ip_address).strip() or "unknown"
         self.max_attempts = getattr(settings, "LOGIN_MAX_ATTEMPTS", 5)
         self.lock_seconds = getattr(settings, "LOGIN_LOCK_SECONDS", 900)
 
@@ -23,7 +24,7 @@ class LoginAttemptService:
         No recibe nada y retorna la clave como texto.
         """
 
-        return f"login_failures:{self.username}"
+        return f"login_failures:{self.username}:{self.ip_address}"
 
     def register_failure(self):
         """Cuenta un intento fallido de inicio de sesion.
