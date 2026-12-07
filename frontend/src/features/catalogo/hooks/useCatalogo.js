@@ -1,5 +1,5 @@
 /**
- * useInventario.js — Catálogo de inventario en modo solo lectura.
+ * useCatalogo.js — Catálogo maestro en modo solo lectura (Fase 1).
  *
  * La pestaña *Productos* combina `GET /catalog/productos/` con
  * `GET /catalog/variantes/` para mostrar el desglose por `VarianteProducto`
@@ -11,7 +11,7 @@
  * `stock_minimo_global`). `Material` no tiene `color`.
  *
  * `/api/v1/catalog/` es 100% lectura: este hook no expone ninguna acción de
- * escritura ni llama a `inventarioLegacyService`.
+ * escritura. El CRUD real (RF-10) llega en la Fase 2.
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -20,7 +20,7 @@ import {
   listarMateriales,
   listarProductos,
   listarVariantes,
-} from "../api/inventarioService";
+} from "../api/catalogoService";
 
 export const POR_PAGINA_CATALOGO = 20;
 
@@ -178,7 +178,7 @@ function textoMaterial(material) {
     .toLowerCase();
 }
 
-export function useInventario() {
+export function useCatalogo() {
   const mostrarAviso = useAviso((s) => s.mostrar);
 
   const [productos, setProductos] = useState([]);

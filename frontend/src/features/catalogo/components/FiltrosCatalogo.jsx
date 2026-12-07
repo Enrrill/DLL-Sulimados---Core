@@ -1,5 +1,5 @@
 /**
- * FiltrosInventario.jsx — Barra de filtros de la vista de catálogo.
+ * FiltrosCatalogo.jsx — Barra de filtros de la vista de catálogo.
  *
  * Filtros disponibles:
  *   - Búsqueda por código/nombre/descripción (etiqueta "Buscar" visible).
@@ -21,7 +21,7 @@ const claseSelect =
 
 const claseEtiqueta = "text-xs font-medium leading-none text-texto-secundario";
 
-export function FiltrosInventario({
+export function FiltrosCatalogo({
   busqueda,
   setBusqueda,
   categoria,

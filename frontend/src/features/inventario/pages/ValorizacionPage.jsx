@@ -10,7 +10,7 @@ import { Button } from "../../../components/Button";
 import { usePermisos } from "../../../hooks/usePermisos";
 import { FiltrosValorizacion } from "../components/FiltrosValorizacion";
 import { NavegacionInventario } from "../components/NavegacionInventario";
-import { SinPermisoInventario } from "../components/SinPermisoInventario";
+import { SinPermiso } from "../../../components/SinPermiso";
 import { TablaValorizacion } from "../components/TablaValorizacion";
 import { useValorizacion } from "../hooks/useValorizacion";
 
@@ -22,7 +22,7 @@ export function ValorizacionPage() {
       <>
         <CabeceraPagina titulo="Inventario · Valorización" />
         <NavegacionInventario />
-        <SinPermisoInventario
+        <SinPermiso
           mensaje="No tiene permisos para esta operación"
           detalle="La valorización del inventario está reservada a los roles admin y gerente."
         />

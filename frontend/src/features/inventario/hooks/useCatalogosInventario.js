@@ -9,7 +9,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { opcionesLocales, resolverLocales } from "../../../services/locales";
-import { listarMateriales } from "../api/inventarioService";
+import { listarMateriales } from "../../catalogo/api/catalogoService";
 
 const MAX_PAGINAS_MATERIALES = 25;
 

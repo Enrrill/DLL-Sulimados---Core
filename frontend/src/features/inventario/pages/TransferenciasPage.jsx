@@ -23,7 +23,7 @@ import { ModalGuia } from "../components/ModalGuia";
 import { ModalRechazarGuia } from "../components/ModalRechazarGuia";
 import { ModalRecibirGuia } from "../components/ModalRecibirGuia";
 import { NavegacionInventario } from "../components/NavegacionInventario";
-import { SinPermisoInventario } from "../components/SinPermisoInventario";
+import { SinPermiso } from "../../../components/SinPermiso";
 import { TablaGuias } from "../components/TablaGuias";
 import { useGuiasTransferencia } from "../hooks/useGuiasTransferencia";
 
@@ -35,7 +35,7 @@ export function TransferenciasPage() {
       <>
         <CabeceraPagina titulo="Inventario · Transferencias" />
         <NavegacionInventario />
-        <SinPermisoInventario
+        <SinPermiso
           mensaje="No tiene permisos para esta operación"
           detalle="Las guías de transferencia no están disponibles para su rol."
         />

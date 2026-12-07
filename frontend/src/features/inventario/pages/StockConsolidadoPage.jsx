@@ -8,7 +8,7 @@ import { CabeceraPagina } from "../../../app/layout/AppShell";
 import { Button } from "../../../components/Button";
 import { usePermisos } from "../../../hooks/usePermisos";
 import { NavegacionInventario } from "../components/NavegacionInventario";
-import { SinPermisoInventario } from "../components/SinPermisoInventario";
+import { SinPermiso } from "../../../components/SinPermiso";
 import { TablaConsolidado } from "../components/TablaConsolidado";
 import { useStockConsolidado } from "../hooks/useStockConsolidado";
 
@@ -20,7 +20,7 @@ export function StockConsolidadoPage() {
       <>
         <CabeceraPagina titulo="Inventario · Stock consolidado" />
         <NavegacionInventario />
-        <SinPermisoInventario
+        <SinPermiso
           mensaje="No tiene permisos para esta operación"
           detalle="El stock consolidado está reservado a los roles admin y gerente."
         />

@@ -6,7 +6,7 @@
  */
 
 import { useId } from "react";
-import { TIPOS_MOVIMIENTO } from "../api/inventarioService";
+import { TIPOS_MOVIMIENTO } from "../../inventario/api/inventarioService";
 
 const claseSelect =
   "h-9 min-w-[150px] rounded-campo border border-borde-fuerte bg-superficie px-3 text-sm text-texto " +

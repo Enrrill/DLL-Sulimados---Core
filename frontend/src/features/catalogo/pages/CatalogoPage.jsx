@@ -1,25 +1,22 @@
 /**
- * InventarioPage.jsx — Catálogo de inventario en modo SOLO LECTURA.
+ * CatalogoPage.jsx — Catálogo maestro en modo SOLO LECTURA (Fase 1).
  *
  * Pestañas:
  *   - Productos: `GET /catalog/productos/` + `GET /catalog/variantes/`, con el
  *     desglose de cada `VarianteProducto` (sku, talla, color, codigo_barras).
  *   - Materia prima: `GET /catalog/materiales/` (sin campo `color`).
  *
- * `/api/v1/catalog/` no admite escritura (`405`), por lo que esta pantalla no
- * monta modales de creación/edición ni envía POST/PUT/PATCH/DELETE.
- *
- * Nota: `ModalAjusteStock.jsx` se conserva en el código para reutilizarlo en
- * Auditoría, aunque no se monta desde esta página.
+ * `/api/v1/catalog/` no admite escritura (`405`) todavía, por lo que esta
+ * pantalla no monta modales de creación/edición. El CRUD real (RF-10) se
+ * implementa en la Fase 2.
  */
 
 import { CabeceraPagina } from "../../../app/layout/AppShell";
 import { Button } from "../../../components/Button";
-import { FiltrosInventario } from "../components/FiltrosInventario";
-import { NavegacionInventario } from "../components/NavegacionInventario";
+import { FiltrosCatalogo } from "../components/FiltrosCatalogo";
 import { TablaCatalogoMateriales } from "../components/TablaCatalogoMateriales";
 import { TablaCatalogoProductos } from "../components/TablaCatalogoProductos";
-import { useInventario } from "../hooks/useInventario";
+import { useCatalogo } from "../hooks/useCatalogo";
 
 /* ── Componente de pestaña individual ─────────────────────────────── */
 function Pestana({ activa, onClick, children }) {
@@ -40,21 +37,23 @@ function Pestana({ activa, onClick, children }) {
 }
 
 /* ── Página principal ─────────────────────────────────────────────── */
-export function InventarioPage() {
-  const inv = useInventario();
-  const esProductos = inv.pestana === "PRODUCTO";
+export function CatalogoPage() {
+  const catalogo = useCatalogo();
+  const esProductos = catalogo.pestana === "PRODUCTO";
 
   return (
     <>
       {/* ── Encabezado ─────────────────────────────────────────────── */}
-      <CabeceraPagina titulo="Inventario">
-        <Button variant="secondary" inline onClick={inv.recargar} loading={inv.cargando}>
+      <CabeceraPagina titulo="Catálogo">
+        <Button variant="secondary" inline onClick={catalogo.recargar} loading={catalogo.cargando}>
           Actualizar
         </Button>
       </CabeceraPagina>
 
-      {/* ── Subvistas del módulo ───────────────────────────────────── */}
-      <NavegacionInventario />
+      <p className="mb-5 text-sm text-texto-secundario">
+        Definiciones maestras de productos y materia prima. El stock por local
+        se consulta en Inventario y el consumo de materiales en Producción.
+      </p>
 
       {/* ── Pestañas ───────────────────────────────────────────────── */}
       <div
@@ -64,36 +63,36 @@ export function InventarioPage() {
       >
         <Pestana
           activa={esProductos}
-          onClick={() => inv.cambiarPestana("PRODUCTO")}
+          onClick={() => catalogo.cambiarPestana("PRODUCTO")}
         >
           Productos
           <span className="rounded-full bg-chip px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-texto-secundario">
-            {inv.cantidadProductos}
+            {catalogo.cantidadProductos}
           </span>
         </Pestana>
 
         <Pestana
           activa={!esProductos}
-          onClick={() => inv.cambiarPestana("MATERIAL")}
+          onClick={() => catalogo.cambiarPestana("MATERIAL")}
         >
           Materia prima
           <span className="rounded-full bg-chip px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-texto-secundario">
-            {inv.cantidadMateriales}
+            {catalogo.cantidadMateriales}
           </span>
         </Pestana>
       </div>
 
       {/* ── Filtros ────────────────────────────────────────────────── */}
       <div className="mb-4">
-        <FiltrosInventario
-          busqueda={inv.busqueda}
-          setBusqueda={inv.setBusqueda}
-          categoria={inv.categoria}
-          setCategoria={inv.setCategoria}
-          color={inv.color}
-          setColor={inv.setColor}
-          categorias={inv.categorias}
-          colores={inv.colores}
+        <FiltrosCatalogo
+          busqueda={catalogo.busqueda}
+          setBusqueda={catalogo.setBusqueda}
+          categoria={catalogo.categoria}
+          setCategoria={catalogo.setCategoria}
+          color={catalogo.color}
+          setColor={catalogo.setColor}
+          categorias={catalogo.categorias}
+          colores={catalogo.colores}
           mostrarColor={esProductos}
           placeholderBusqueda={
             esProductos
@@ -106,23 +105,23 @@ export function InventarioPage() {
       {/* ── Tabla principal ────────────────────────────────────────── */}
       {esProductos ? (
         <TablaCatalogoProductos
-          productos={inv.itemsProductos}
-          pagina={inv.pagina}
-          setPagina={inv.setPagina}
-          porPagina={inv.porPagina}
-          cargando={inv.cargando}
-          error={inv.error}
-          onReintentar={inv.recargar}
+          productos={catalogo.itemsProductos}
+          pagina={catalogo.pagina}
+          setPagina={catalogo.setPagina}
+          porPagina={catalogo.porPagina}
+          cargando={catalogo.cargando}
+          error={catalogo.error}
+          onReintentar={catalogo.recargar}
         />
       ) : (
         <TablaCatalogoMateriales
-          materiales={inv.itemsMateriales}
-          pagina={inv.pagina}
-          setPagina={inv.setPagina}
-          porPagina={inv.porPagina}
-          cargando={inv.cargando}
-          error={inv.error}
-          onReintentar={inv.recargar}
+          materiales={catalogo.itemsMateriales}
+          pagina={catalogo.pagina}
+          setPagina={catalogo.setPagina}
+          porPagina={catalogo.porPagina}
+          cargando={catalogo.cargando}
+          error={catalogo.error}
+          onReintentar={catalogo.recargar}
         />
       )}
     </>

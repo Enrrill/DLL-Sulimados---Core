@@ -28,6 +28,10 @@
  *     POST  /inventory/guias-transferencia/{id}/rechazar/
  *     (NO se envía DELETE)
  *
+ *   STOCK POR LOCAL
+ *     GET   /inventory/stocks/                       → página (20)
+ *     GET   /inventory/stocks/consolidado/           → lista simple (global)
+ *
  *   MOVIMIENTOS
  *     GET   /inventory/movimientos/                  → página (20), solo lectura
  *
@@ -42,11 +46,7 @@
  *   VALORIZACIÓN
  *     GET /inventory/valorizacion/                   → página (20)
  *
- *   CATÁLOGO (SOLO LECTURA, usado por los selectores de inventario)
- *     GET /catalog/materiales/
- *     GET /catalog/productos/
- *     GET /catalog/variantes/
- *     GET /catalog/unidades-medida/
+ * El catálogo maestro vive en `features/catalogo/api/catalogoService.js`.
  *
  * Decimales: todos los campos `DecimalField` viajan como string
  * ("12.5000", "45.00"). Este módulo no los convierte a `Number`; para
@@ -80,16 +80,9 @@ export const RUTAS_INVENTARIO = Object.freeze({
   nivelesMinimos: "/inventory/niveles-minimos/",
   nivelMinimo: (id) => `/inventory/niveles-minimos/${id}/`,
   alertasStock: "/inventory/alertas-stock/",
+  stocks: "/inventory/stocks/",
   stockConsolidado: "/inventory/stocks/consolidado/",
   valorizacion: "/inventory/valorizacion/",
-});
-
-/** Rutas de catálogo consumidas en modo lectura por los selectores. */
-export const RUTAS_CATALOGO_INVENTARIO = Object.freeze({
-  materiales: "/catalog/materiales/",
-  productos: "/catalog/productos/",
-  variantes: "/catalog/variantes/",
-  unidadesMedida: "/catalog/unidades-medida/",
 });
 
 export const ESTADOS_LOTE = Object.freeze([
@@ -605,49 +598,22 @@ export async function listarValorizacion(filtros = {}) {
   };
 }
 
-/* ───────────────────── CATÁLOGO (SOLO LECTURA) ─────────────────────── */
+/* ─────────────────────── STOCK POR LOCAL ───────────────────────────── */
 
 /**
- * Materiales del catálogo: `codigo`, `nombre`, `categoria`, `unidad_medida`,
- * `es_continuo`, `stock_minimo_global` (string decimal), sin `color`.
+ * Stock visible por local (RF-16/RF-17).
+ *
+ * Filtros admitidos por el backend: `local`, `tipo` (`material` | `producto`),
+ * `search` y `page`. El backend acota automáticamente al local del usuario
+ * cuando no es global.
+ *
+ * Cada fila: `local`, `local_codigo`, `tipo_item`, `item_codigo`,
+ * `item_nombre`, `cantidad_disponible` y `cantidad_reservada` (strings).
  */
-export function listarMateriales(filtros = {}) {
+export function listarStocks(filtros = {}) {
   return listar(
-    RUTAS_CATALOGO_INVENTARIO.materiales,
+    RUTAS_INVENTARIO.stocks,
     filtros,
-    "No se pudieron cargar los materiales."
-  );
-}
-
-/**
- * Productos: `codigo`, `nombre`, `descripcion`, `subcategoria`, `tipo`
- * (TERMINADO | SEMITERMINADO | SERVICIO). Sin precio ni stock propio.
- */
-export function listarProductos(filtros = {}) {
-  return listar(
-    RUTAS_CATALOGO_INVENTARIO.productos,
-    filtros,
-    "No se pudieron cargar los productos."
-  );
-}
-
-/**
- * Variantes stockeables: `producto`, `talla`, `color`, `sku`, `codigo_barras`.
- * El stock de un producto terminado se consulta por variante.
- */
-export function listarVariantes(filtros = {}) {
-  return listar(
-    RUTAS_CATALOGO_INVENTARIO.variantes,
-    filtros,
-    "No se pudieron cargar las variantes."
-  );
-}
-
-/** Unidades de medida (`codigo`, `nombre`, `permite_decimales`). */
-export function listarUnidadesMedida(filtros = {}) {
-  return listar(
-    RUTAS_CATALOGO_INVENTARIO.unidadesMedida,
-    filtros,
-    "No se pudieron cargar las unidades de medida."
+    "No se pudo cargar el stock por local."
   );
 }
