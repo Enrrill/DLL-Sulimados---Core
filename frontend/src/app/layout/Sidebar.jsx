@@ -17,7 +17,7 @@ const MODULOS = [
   { id: "dashboard", texto: "Dashboard", icono: "inicio", ruta: "/" },
   { id: "ventas", texto: "Ventas", icono: "ventas", roles: ["gerente", "vendedor"] },
   { id: "produccion", texto: "Producción", icono: "produccion", roles: ["gerente", "operario"] },
-  { id: "inventario", texto: "Inventario", icono: "inventario", roles: ["gerente", "operario"] },
+  { id: "inventario", texto: "Inventario", icono: "inventario", ruta: "/inventario", roles: ["gerente", "operario", "vendedor"] },
   { id: "compras", texto: "Compras", icono: "compras", roles: ["gerente"] },
   { id: "catalogo", texto: "Catálogo", icono: "catalogo", roles: [] },
   { id: "precios", texto: "Precios", icono: "precios", roles: ["gerente", "vendedor"] },
