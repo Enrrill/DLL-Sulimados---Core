@@ -29,6 +29,18 @@ class EstadoLineaGuia(models.TextChoices):
     DESVIADA = "DESVIADA", "Desviada"
 
 
+class EstadoLote(models.TextChoices):
+    """Estado híbrido de un lote (RF-20, RF-22)."""
+
+    DISPONIBLE = "DISPONIBLE", "Disponible"
+    CONSIGNADO = "CONSIGNADO", "Consignado"
+    EN_TRANSITO = "EN_TRANSITO", "En tránsito"
+    RESERVADO = "RESERVADO", "Reservado para orden"
+    DANADO = "DANADO", "Dañado"
+    VENCIDO = "VENCIDO", "Vencido"
+    DESPERDICIO = "DESPERDICIO", "Desperdicio"
+
+
 class Moneda(models.TextChoices):
     """Monedas admitidas para montos de inventario."""
 

@@ -128,7 +128,8 @@ from backend.common.pgschema import patch_split_identifier  # noqa: E402
 patch_split_identifier()
 
 # Prioridad 1: DATABASE_URL (Neon — pooler PgBouncer).
-# Prioridad 2: DB_ENGINE=sqlite3 (pruebas rápidas locales).
+# Prioridad 2: DB_ENGINE=sqlite3 (solo desarrollo sin esquemas; no usar para
+#   tests: las migraciones ejecutan CREATE SCHEMA).
 # Prioridad 3: Variables sueltas DB_* (PostgreSQL local sin Neon).
 #
 # IMPORTANTE: para migraciones usar DATABASE_URL_UNPOOLED (endpoint directo):

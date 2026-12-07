@@ -41,9 +41,10 @@ class LoteAdmin(admin.ModelAdmin):
         "costo_unitario",
         "moneda",
         "fecha_vencimiento",
+        "estado",
         "activo",
     )
-    list_filter = ("moneda", "local", "activo")
+    list_filter = ("estado", "moneda", "local", "activo")
     search_fields = ("numero_lote", "material__nombre", "material__codigo")
 
 
