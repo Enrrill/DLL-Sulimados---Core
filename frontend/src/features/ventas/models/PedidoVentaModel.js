@@ -16,6 +16,7 @@
  * @property {string} [medida_talla] - Talla o medida del articulo.
  * @property {number|string} [cantidad] - Cantidad solicitada.
  * @property {number|string} [precio_unitario] - Precio unitario en la moneda del pedido.
+ * @property {number|null} [subtotal] - Subtotal calculado por el servidor.
  */
 
 /**
@@ -24,7 +25,6 @@
  * @property {string} medida_talla - Talla o medida del articulo.
  * @property {number} cantidad - Cantidad solicitada.
  * @property {number} precio_unitario - Precio unitario en la moneda del pedido.
- * @property {number} subtotal - Subtotal calculado de la linea.
  */
 
 /**
@@ -37,6 +37,8 @@
  * @property {CurrencyCode} [moneda] - Moneda del pedido (USD o BS).
  * @property {PaymentType} [tipo_cobro] - Tipo de cobro del pedido.
  * @property {number|string} [adelanto] - Monto adelantado por el cliente.
+ * @property {number|null} [monto_total] - Monto total calculado por el servidor.
+ * @property {number|null} [saldo_pendiente] - Saldo pendiente calculado por el servidor.
  * @property {OrderStatus} [estado] - Estado oficial actual del pedido.
  * @property {string} [motivo_anulacion] - Motivo obligatorio cuando el estado es anulado.
  * @property {string} [fecha_entrega] - Fecha estimada de entrega.
@@ -58,16 +60,7 @@ export class LineaPedido {
     this.medida_talla = data.medida_talla ?? 'Unica';
     this.cantidad = Number(data.cantidad ?? 1);
     this.precio_unitario = Number(data.precio_unitario ?? 0);
-  }
-
-  /**
-   * Calcula el subtotal de la linea multiplicando cantidad por precio unitario.
-   * @returns {number} Subtotal redondeado a dos decimales.
-   */
-  calculateSubtotal() {
-    const safeQty = Number.isFinite(this.cantidad) ? this.cantidad : 0;
-    const safePrice = Number.isFinite(this.precio_unitario) ? this.precio_unitario : 0;
-    return Number((safeQty * safePrice).toFixed(2));
+    this.subtotal = data.subtotal ?? null;
   }
 
   /**
@@ -106,13 +99,12 @@ export class LineaPedido {
       medida_talla: String(this.medida_talla).trim(),
       cantidad: Number(this.cantidad),
       precio_unitario: Number(this.precio_unitario),
-      subtotal: this.calculateSubtotal()
     };
   }
 }
 
 /**
- * Modela un pedido de venta con sus reglas de negocio, totales y validaciones.
+ * Modela un pedido de venta con sus reglas de negocio y validaciones.
  */
 export class PedidoVenta {
   /** @type {Array<OrderStatus>} */
@@ -123,7 +115,7 @@ export class PedidoVenta {
     'listo',
     'entregado',
     'facturado',
-    'anulado'
+    'anulado',
   ];
 
   /** @type {Array<CurrencyCode>} */
@@ -147,6 +139,8 @@ export class PedidoVenta {
       ? data.tipo_cobro
       : 'abono';
     this.adelanto = Number(data.adelanto ?? 0);
+    this.monto_total = data.monto_total ?? null;
+    this.saldo_pendiente = data.saldo_pendiente ?? null;
     this.estado = PedidoVenta.OFFICIAL_STATUSES.includes(data.estado)
       ? data.estado
       : 'cotizado';
@@ -165,30 +159,11 @@ export class PedidoVenta {
   }
 
   /**
-   * Calcula el monto total del pedido sumando todas las lineas.
-   * @returns {number} Monto total redondeado a dos decimales.
-   */
-  calculateTotal() {
-    const sum = this.lineas_pedido.reduce((acc, line) => acc + line.calculateSubtotal(), 0);
-    return Number(sum.toFixed(2));
-  }
-
-  /**
-   * Calcula el saldo pendiente restando el adelanto al monto total.
-   * @returns {number} Saldo pendiente nunca menor a cero.
-   */
-  calculatePendingBalance() {
-    const remaining = this.calculateTotal() - (Number.isFinite(this.adelanto) ? this.adelanto : 0);
-    return Number(Math.max(0, remaining).toFixed(2));
-  }
-
-  /**
    * Valida todos los campos requeridos y reglas de negocio del pedido.
    * @returns {{ isValid: boolean, errors: Record<string, any> }} Resultado de la validacion.
    */
   validate() {
     const errors = {};
-    const total = this.calculateTotal();
 
     if (String(this.cliente_nombre).trim().length < 3) {
       errors.cliente_nombre = 'Ingrese el nombre del cliente (minimo 3 caracteres).';
@@ -212,8 +187,6 @@ export class PedidoVenta {
 
     if (!Number.isFinite(this.adelanto) || this.adelanto < 0) {
       errors.adelanto = 'El adelanto no puede ser negativo.';
-    } else if (this.adelanto > total) {
-      errors.adelanto = 'El adelanto no puede superar el monto total del pedido.';
     }
 
     if (this.estado === 'anulado' && !String(this.motivo_anulacion).trim()) {
@@ -228,7 +201,7 @@ export class PedidoVenta {
 
     return {
       isValid: Object.keys(errors).length === 0,
-      errors
+      errors,
     };
   }
 
@@ -246,14 +219,12 @@ export class PedidoVenta {
       moneda: this.moneda,
       tipo_cobro: this.tipo_cobro,
       adelanto: Number(this.adelanto),
-      monto_total: this.calculateTotal(),
-      saldo_pendiente: this.calculatePendingBalance(),
       estado: this.estado,
       motivo_anulacion: this.estado === 'anulado' ? String(this.motivo_anulacion).trim() : '',
       fecha_entrega: String(this.fecha_entrega).trim(),
       observaciones: String(this.observaciones).trim(),
       is_active: Boolean(this.is_active),
-      lineas_pedido: this.lineas_pedido.map((line) => line.toPayload())
+      lineas_pedido: this.lineas_pedido.map((line) => line.toPayload()),
     };
   }
 }

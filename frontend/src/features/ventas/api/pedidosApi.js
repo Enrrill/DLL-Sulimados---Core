@@ -1,4 +1,5 @@
 const BASE_URL = import.meta.env.VITE_API_URL || "";
+const USAR_MOCK = import.meta.env.VITE_AUTH_MOCK === "true";
 
 export const TASA_CAMBIO_DEFAULT = 36.5;
 
@@ -205,37 +206,25 @@ const VENTAS_RESPALDO = [
 ];
 
 export async function obtenerPedidosAbiertos() {
-  try {
-    const resp = await fetch(`${BASE_URL}/api/ventas/pedidos-abiertos`);
-    if (!resp.ok) throw new Error("Respuesta no exitosa del servidor");
-    const data = await resp.json();
-    return Array.isArray(data) ? data : data.pedidos || PEDIDOS_RESPALDO;
-  } catch {
-    return PEDIDOS_RESPALDO;
-  }
+  if (USAR_MOCK) return PEDIDOS_RESPALDO;
+
+  const resp = await fetch(`${BASE_URL}/api/ventas/pedidos-abiertos`);
+  if (!resp.ok) throw new Error("No se pudieron cargar los pedidos abiertos");
+  const data = await resp.json();
+  return Array.isArray(data) ? data : data.pedidos || [];
 }
 
 export async function obtenerVentas() {
-  try {
-    const resp = await fetch(`${BASE_URL}/api/ventas`);
-    if (!resp.ok) throw new Error("Respuesta no exitosa del servidor");
-    const data = await resp.json();
-    return Array.isArray(data) ? data : data.ventas || VENTAS_RESPALDO;
-  } catch {
-    return VENTAS_RESPALDO;
-  }
+  if (USAR_MOCK) return VENTAS_RESPALDO;
+
+  const resp = await fetch(`${BASE_URL}/api/ventas`);
+  if (!resp.ok) throw new Error("No se pudo cargar el listado de ventas");
+  const data = await resp.json();
+  return Array.isArray(data) ? data : data.ventas || [];
 }
 
 export async function crearPedidoApi(nuevoPedido) {
-  try {
-    const resp = await fetch(`${BASE_URL}/api/ventas/pedidos`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(nuevoPedido),
-    });
-    if (!resp.ok) throw new Error("No se pudo crear el pedido");
-    return await resp.json();
-  } catch {
+  if (USAR_MOCK) {
     return {
       ...nuevoPedido,
       id: Date.now(),
@@ -244,54 +233,68 @@ export async function crearPedidoApi(nuevoPedido) {
       etapa_produccion: "diseno",
     };
   }
+
+  const resp = await fetch(`${BASE_URL}/api/ventas/pedidos`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(nuevoPedido),
+  });
+  if (!resp.ok) throw new Error("No se pudo crear el pedido");
+  return await resp.json();
 }
 
 export async function actualizarPedidoApi(pedidoId, datos) {
-  try {
-    const resp = await fetch(`${BASE_URL}/api/ventas/pedidos/${pedidoId}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(datos),
-    });
-    if (!resp.ok) throw new Error("No se pudo actualizar el pedido");
-    return await resp.json();
-  } catch {
+  if (USAR_MOCK) {
     return { id: pedidoId, ...datos };
   }
+
+  const resp = await fetch(`${BASE_URL}/api/ventas/pedidos/${pedidoId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(datos),
+  });
+  if (!resp.ok) throw new Error("No se pudo actualizar el pedido");
+  return await resp.json();
 }
 
 export async function actualizarEstadoPedidoApi(pedidoId, nuevoEstado) {
-  try {
-    await fetch(`${BASE_URL}/api/ventas/pedidos/${pedidoId}/estado`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ estado: nuevoEstado }),
-    });
-  } catch {
-    // Actualizacion optimista en UI si el backend aun no está conectado
+  if (USAR_MOCK) {
+    return { id: pedidoId, estado: nuevoEstado };
   }
+
+  const resp = await fetch(`${BASE_URL}/api/ventas/pedidos/${pedidoId}/estado`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ estado: nuevoEstado }),
+  });
+  if (!resp.ok) throw new Error("No se pudo actualizar el estado del pedido");
+  return await resp.json();
 }
 
 export async function actualizarEtapaProduccionApi(pedidoId, etapaProduccion) {
-  try {
-    await fetch(`${BASE_URL}/api/ventas/pedidos/${pedidoId}/etapa`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ etapa_produccion: etapaProduccion }),
-    });
-  } catch {
-    // Actualizacion optimista en UI si el backend aun no está conectado
+  if (USAR_MOCK) {
+    return { id: pedidoId, etapa_produccion: etapaProduccion };
   }
+
+  const resp = await fetch(`${BASE_URL}/api/ventas/pedidos/${pedidoId}/etapa`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ etapa_produccion: etapaProduccion }),
+  });
+  if (!resp.ok) throw new Error("No se pudo actualizar la etapa de producción");
+  return await resp.json();
 }
 
 export async function anularPedidoApi(pedidoId, motivo) {
-  try {
-    await fetch(`${BASE_URL}/api/ventas/pedidos/${pedidoId}/anular`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ motivo }),
-    });
-  } catch {
-    // Actualizacion optimista en UI si el backend aun no está conectado
+  if (USAR_MOCK) {
+    return { id: pedidoId, estado: "anulado", motivo };
   }
+
+  const resp = await fetch(`${BASE_URL}/api/ventas/pedidos/${pedidoId}/anular`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ motivo }),
+  });
+  if (!resp.ok) throw new Error("No se pudo anular el pedido");
+  return await resp.json();
 }

@@ -6,6 +6,7 @@ import {
   actualizarEstadoPedidoApi,
   actualizarEtapaProduccionApi,
 } from "../api/pedidosApi";
+import { useAviso } from "../../../hooks/useAviso";
 import DocumentoImprimibleView from "./documento_imprimible_view";
 
 const COLUMNAS_KANBAN = [
@@ -22,18 +23,25 @@ export function PedidosAbiertosPage({ tasa_cambio = TASA_CAMBIO_DEFAULT }) {
   const [pedidos, setPedidos] = useState([]);
   const [pedidoImprimir, setPedidoImprimir] = useState(null);
   const [busqueda, setBusqueda] = useState("");
+  const mostrarAviso = useAviso((s) => s.mostrar);
 
   useEffect(() => {
     let activo = true;
-    obtenerPedidosAbiertos().then((datos) => {
-      if (activo && Array.isArray(datos) && datos.length > 0) {
-        setPedidos(datos);
-      }
-    });
+    obtenerPedidosAbiertos()
+      .then((datos) => {
+        if (activo && Array.isArray(datos)) {
+          setPedidos(datos);
+        }
+      })
+      .catch(() => {
+        if (activo) {
+          mostrarAviso("No se pudieron cargar los pedidos abiertos.", { tono: "peligro" });
+        }
+      });
     return () => {
       activo = false;
     };
-  }, []);
+  }, [mostrarAviso]);
 
   const terminoBusqueda = busqueda.trim().toLowerCase();
   const pedidosFiltrados = pedidos.filter((pedido) => {
@@ -48,16 +56,18 @@ export function PedidosAbiertosPage({ tasa_cambio = TASA_CAMBIO_DEFAULT }) {
     );
   });
 
-  const handleCambiarEstado = (pedidoId, nuevoEstado) => {
-    setPedidos((prevPedidos) =>
-      prevPedidos.map((pedido) =>
-        pedido.id === pedidoId ? { ...pedido, estado: nuevoEstado } : pedido
-      )
-    );
-    actualizarEstadoPedidoApi(pedidoId, nuevoEstado);
+  const handleCambiarEstado = async (pedidoId, nuevoEstado) => {
+    try {
+      const actualizado = await actualizarEstadoPedidoApi(pedidoId, nuevoEstado);
+      setPedidos((prev) =>
+        prev.map((p) => (p.id === pedidoId ? { ...p, ...actualizado } : p))
+      );
+    } catch {
+      mostrarAviso("No se pudo cambiar el estado. Intenta de nuevo.", { tono: "peligro" });
+    }
   };
 
-  const handleAvanzarEtapa = (pedidoId) => {
+  const handleAvanzarEtapa = async (pedidoId) => {
     const pedidoActual = pedidos.find((p) => p.id === pedidoId);
     if (!pedidoActual) return;
 
@@ -65,12 +75,14 @@ export function PedidosAbiertosPage({ tasa_cambio = TASA_CAMBIO_DEFAULT }) {
     const siguienteEtapa =
       ORDEN_ETAPAS[Math.min(indiceActual + 1, ORDEN_ETAPAS.length - 1)];
 
-    setPedidos((prevPedidos) =>
-      prevPedidos.map((pedido) =>
-        pedido.id === pedidoId ? { ...pedido, etapa_produccion: siguienteEtapa } : pedido
-      )
-    );
-    actualizarEtapaProduccionApi(pedidoId, siguienteEtapa);
+    try {
+      const actualizado = await actualizarEtapaProduccionApi(pedidoId, siguienteEtapa);
+      setPedidos((prev) =>
+        prev.map((p) => (p.id === pedidoId ? { ...p, ...actualizado } : p))
+      );
+    } catch {
+      mostrarAviso("No se pudo avanzar la etapa. Intenta de nuevo.", { tono: "peligro" });
+    }
   };
 
   return (

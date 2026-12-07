@@ -3,6 +3,10 @@ import { LoginPage } from "../features/auth/pages/LoginPage";
 import { RutaProtegida } from "../features/auth/components/RutaProtegida";
 import { DashboardPage } from "../features/reportes/pages/DashboardPage";
 import { AppShell } from "./layout/AppShell";
+import { VentasLayout } from "../features/ventas/pages/VentasLayout";
+import { PedidosAbiertosPage } from "../features/ventas/pages/PedidosAbiertosPage";
+import { VentasListadoPage } from "../features/ventas/pages/VentasListadoPage";
+import { NuevoPedidoPage } from "../features/ventas/pages/NuevoPedidoPage";
 
 /** Rutas de la SPA. Todo lo que va dentro de <RutaProtegida> exige sesión. */
 export function AppRouter() {
@@ -13,6 +17,12 @@ export function AppRouter() {
       <Route element={<RutaProtegida />}>
         <Route element={<AppShell />}>
           <Route path="/" element={<DashboardPage />} />
+          <Route path="/ventas" element={<VentasLayout />}>
+            <Route index element={<Navigate to="pedidos-abiertos" replace />} />
+            <Route path="pedidos-abiertos" element={<PedidosAbiertosPage />} />
+            <Route path="listado" element={<VentasListadoPage />} />
+            <Route path="nuevo" element={<NuevoPedidoPage />} />
+          </Route>
         </Route>
       </Route>
 

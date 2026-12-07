@@ -1,5 +1,4 @@
 import { useEffect, useRef } from "react";
-import { TASA_CAMBIO_DEFAULT } from "../api/pedidosApi";
 
 const ESTILOS_ESTADO = {
   cotizado: { texto: "Cotizado", clase: "bg-slate-100 text-slate-700" },
@@ -11,19 +10,20 @@ const ESTILOS_ESTADO = {
   anulado: { texto: "Anulado", clase: "bg-red-100 text-red-700" },
 };
 
-/**
- * Formatea un monto numerico a bolivares usando la tasa del dia.
- *
- * @param {number} amountUsd - Monto base en dolares (USD).
- * @param {number} exchangeRate - Tasa de cambio vigente (Bs. por USD).
- * @returns {string} Monto formateado en bolivares.
- */
-function formatBsAmount(amountUsd, exchangeRate) {
-  const totalBs = Number(amountUsd || 0) * Number(exchangeRate || 1);
-  return totalBs.toLocaleString("es-VE", {
+function formatUsd(value) {
+  if (value === null || value === undefined || value === "") return "—";
+  const num = Number(value);
+  return Number.isFinite(num) ? `$ ${num.toFixed(2)}` : "—";
+}
+
+function formatBs(value) {
+  if (value === null || value === undefined || value === "") return "—";
+  const num = Number(value);
+  if (!Number.isFinite(num)) return "—";
+  return `${num.toLocaleString("es-VE", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  });
+  })} Bs.`;
 }
 
 /**
@@ -42,10 +42,6 @@ function buildSaleLines(sale) {
 
   if (sourceLines) {
     return sourceLines.map((item, idx) => {
-      const cantidad = Number(item.cantidad || 1);
-      const precioUnit = Number(
-        item.precio_unitario_usd ?? item.precio_unitario ?? 0
-      );
       const nombreBase =
         item.descripcion ||
         item.producto_nombre ||
@@ -58,9 +54,10 @@ function buildSaleLines(sale) {
       return {
         id: item.id || idx + 1,
         descripcion,
-        cantidad,
-        precio_unitario_usd: precioUnit,
-        subtotal_usd: Number(item.subtotal_usd ?? precioUnit * cantidad),
+        cantidad: item.cantidad ?? "—",
+        precio_unitario_usd: item.precio_unitario_usd ?? item.precio_unitario ?? null,
+        subtotal_usd: item.subtotal_usd ?? item.subtotal ?? null,
+        subtotal_bs: item.subtotal_bs ?? null,
       };
     });
   }
@@ -71,8 +68,9 @@ function buildSaleLines(sale) {
       descripcion:
         sale.resumen_productos || "Servicio de sublimación personalizado",
       cantidad: 1,
-      precio_unitario_usd: Number(sale.monto_total_usd || 0),
-      subtotal_usd: Number(sale.monto_total_usd || 0),
+      precio_unitario_usd: sale.monto_total_usd ?? null,
+      subtotal_usd: sale.monto_total_usd ?? null,
+      subtotal_bs: sale.monto_total_bs ?? null,
     },
   ];
 }
@@ -82,14 +80,12 @@ function buildSaleLines(sale) {
  *
  * @param {Object} props - Propiedades del componente.
  * @param {Object|null} props.venta - Registro de venta seleccionado para visualizar.
- * @param {number} [props.tasa_cambio=TASA_CAMBIO_DEFAULT] - Tasa del dia para conversion USD/Bs.
  * @param {boolean} [props.autoImprimir=false] - Si es true, abre la ventana de impresion automaticamente.
  * @param {Function} props.onClose - Funcion para cerrar el modal.
  * @returns {JSX.Element|null} Ventana modal con desglose completo o null si esta cerrada.
  */
 export function VentaDetalleModal({
   venta,
-  tasa_cambio = TASA_CAMBIO_DEFAULT,
   autoImprimir = false,
   onClose,
 }) {
@@ -127,15 +123,18 @@ export function VentaDetalleModal({
   };
 
   const lineas = buildSaleLines(venta);
-  const totalUsd = Number(venta.monto_total_usd || 0);
-  const adelantoUsd = Number(venta.adelanto_usd || 0);
-  const saldoUsd = Number(venta.saldo_pendiente_usd || 0);
+  const totalUsd = venta.monto_total_usd ?? null;
+  const totalBs = venta.monto_total_bs ?? null;
+  const adelantoUsd = venta.adelanto_usd ?? null;
+  const adelantoBs = venta.adelanto_bs ?? null;
+  const saldoUsd = venta.saldo_pendiente_usd ?? null;
+  const saldoBs = venta.saldo_pendiente_bs ?? null;
+  const tieneSaldo = saldoUsd !== null && Number(saldoUsd) > 0;
+  const tasaAplicada =
+    venta.tasa_cambio !== null && venta.tasa_cambio !== undefined
+      ? `${Number(venta.tasa_cambio).toFixed(2)} Bs./USD`
+      : "—";
 
-  /**
-   * Dispara la ventana de impresion del navegador para generar comprobante.
-   *
-   * @returns {void}
-   */
   const handlePrintDocument = () => {
     window.print();
   };
@@ -256,31 +255,25 @@ export function VentaDetalleModal({
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {lineas.map((item, index) => {
-                  const precioUnit = Number(item.precio_unitario_usd || 0);
-                  const subtotal = Number(
-                    item.subtotal_usd ?? precioUnit * Number(item.cantidad || 1)
-                  );
-                  return (
-                    <tr key={item.id || index}>
-                      <td className="px-3.5 py-2.5 font-medium text-gray-800">
-                        {item.descripcion || item.nombre}
-                      </td>
-                      <td className="px-3.5 py-2.5 text-center text-gray-600">
-                        {item.cantidad}
-                      </td>
-                      <td className="px-3.5 py-2.5 text-right text-gray-600">
-                        $ {precioUnit.toFixed(2)}
-                      </td>
-                      <td className="px-3.5 py-2.5 text-right font-semibold text-gray-900">
-                        <div>$ {subtotal.toFixed(2)}</div>
-                        <div className="text-[11px] font-normal text-gray-500">
-                          {formatBsAmount(subtotal, tasa_cambio)} Bs.
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
+                {lineas.map((item, index) => (
+                  <tr key={item.id || index}>
+                    <td className="px-3.5 py-2.5 font-medium text-gray-800">
+                      {item.descripcion || item.nombre}
+                    </td>
+                    <td className="px-3.5 py-2.5 text-center text-gray-600">
+                      {item.cantidad}
+                    </td>
+                    <td className="px-3.5 py-2.5 text-right text-gray-600">
+                      {formatUsd(item.precio_unitario_usd)}
+                    </td>
+                    <td className="px-3.5 py-2.5 text-right font-semibold text-gray-900">
+                      <div>{formatUsd(item.subtotal_usd)}</div>
+                      <div className="text-[11px] font-normal text-gray-500">
+                        {formatBs(item.subtotal_bs)}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -291,11 +284,9 @@ export function VentaDetalleModal({
           <div className="rounded-xl border border-gray-200 p-3.5">
             <p className="text-xs font-medium text-gray-500">Monto Total</p>
             <p className="mt-1 text-lg font-bold text-gray-900">
-              $ {totalUsd.toFixed(2)}
+              {formatUsd(totalUsd)}
             </p>
-            <p className="text-xs text-gray-500">
-              {formatBsAmount(totalUsd, tasa_cambio)} Bs.
-            </p>
+            <p className="text-xs text-gray-500">{formatBs(totalBs)}</p>
           </div>
 
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5">
@@ -303,36 +294,38 @@ export function VentaDetalleModal({
               Adelanto Recibido
             </p>
             <p className="mt-1 text-lg font-bold text-emerald-800">
-              $ {adelantoUsd.toFixed(2)}
+              {formatUsd(adelantoUsd)}
             </p>
-            <p className="text-xs text-emerald-700">
-              {formatBsAmount(adelantoUsd, tasa_cambio)} Bs.
-            </p>
+            <p className="text-xs text-emerald-700">{formatBs(adelantoBs)}</p>
           </div>
 
           <div
-            className={`rounded-xl border p-3.5 ${saldoUsd > 0
+            className={`rounded-xl border p-3.5 ${
+              tieneSaldo
                 ? "border-amber-200 bg-amber-50/60"
                 : "border-gray-200 bg-gray-50"
-              }`}
+            }`}
           >
             <p
-              className={`text-xs font-medium ${saldoUsd > 0 ? "text-amber-800" : "text-gray-500"
-                }`}
+              className={`text-xs font-medium ${
+                tieneSaldo ? "text-amber-800" : "text-gray-500"
+              }`}
             >
               Saldo Pendiente
             </p>
             <p
-              className={`mt-1 text-lg font-bold ${saldoUsd > 0 ? "text-amber-900" : "text-gray-800"
-                }`}
+              className={`mt-1 text-lg font-bold ${
+                tieneSaldo ? "text-amber-900" : "text-gray-800"
+              }`}
             >
-              $ {saldoUsd.toFixed(2)}
+              {formatUsd(saldoUsd)}
             </p>
             <p
-              className={`text-xs ${saldoUsd > 0 ? "text-amber-700" : "text-gray-500"
-                }`}
+              className={`text-xs ${
+                tieneSaldo ? "text-amber-700" : "text-gray-500"
+              }`}
             >
-              {formatBsAmount(saldoUsd, tasa_cambio)} Bs.
+              {formatBs(saldoBs)}
             </p>
           </div>
         </div>
@@ -340,7 +333,7 @@ export function VentaDetalleModal({
         {/* Pie del modal con tasa aplicada y acciones */}
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
           <span className="text-xs text-gray-400 print:text-gray-600">
-            Tasa aplicada: {Number(tasa_cambio).toFixed(2)} Bs./USD
+            Tasa aplicada: {tasaAplicada}
           </span>
           <div className="flex items-center gap-2.5 print:hidden">
             <button

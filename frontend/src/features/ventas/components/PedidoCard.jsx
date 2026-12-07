@@ -17,27 +17,38 @@ const SIGUIENTE_ESTADO = {
   listo: { estado: "entregado", etiqueta: "Marcar entregado" },
 };
 
+function formatUsd(value) {
+  if (value === null || value === undefined || value === "") return "—";
+  const num = Number(value);
+  return Number.isFinite(num)
+    ? `$ ${num.toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : "—";
+}
+
+function formatBs(value) {
+  if (value === null || value === undefined || value === "") return "—";
+  const num = Number(value);
+  return Number.isFinite(num)
+    ? `Bs. ${num.toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : "—";
+}
+
 /**
  * Tarjeta visual de un pedido abierto dentro del tablero Kanban.
  *
  * @param {Object} props - Propiedades del componente.
  * @param {Object} props.pedido - Datos del pedido en formato snake_case.
- * @param {number} [props.tasa_cambio=1] - Tasa del dia para mostrar equivalente en Bs.
  * @param {Function} [props.onCambiarEstado] - Callback al presionar el boton de transicion.
+ * @param {Function} [props.onAvanzarEtapa] - Callback al avanzar la etapa de produccion.
  * @returns {JSX.Element} Tarjeta con resumen del pedido, etapas y acciones.
  */
-export function PedidoCard({ pedido, tasa_cambio = 1, onCambiarEstado, onAvanzarEtapa }) {
+export function PedidoCard({ pedido, onCambiarEstado, onAvanzarEtapa }) {
   const infoEstado = ETIQUETAS_ESTADO[pedido.estado] || {
     texto: pedido.estado,
     clase: "bg-gray-100 text-gray-700",
   };
 
   const accionSiguiente = SIGUIENTE_ESTADO[pedido.estado];
-  const montoUsd = Number(pedido.monto_total_usd || 0);
-  const montoBs = (montoUsd * tasa_cambio).toLocaleString("es-VE", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
 
   return (
     <article className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:shadow-md">
@@ -77,9 +88,11 @@ export function PedidoCard({ pedido, tasa_cambio = 1, onCambiarEstado, onAvanzar
         </span>
         <div className="text-right">
           <p className="text-sm font-bold text-gray-900">
-            $ {montoUsd.toLocaleString("es-VE", { minimumFractionDigits: 2 })}
+            {formatUsd(pedido.monto_total_usd)}
           </p>
-          <p className="text-[11px] text-gray-500">Bs. {montoBs}</p>
+          <p className="text-[11px] text-gray-500">
+            {formatBs(pedido.monto_total_bs)}
+          </p>
         </div>
       </div>
 

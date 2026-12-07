@@ -7,15 +7,15 @@ import { useAviso } from "../../hooks/useAviso";
 import { cerrarSesion } from "../../services/auth";
 
 /**
- * Módulos del menú, en el orden de docs/08. Los que todavía no tienen
- * `ruta` muestran el aviso "en desarrollo".
- * `roles`: quiénes lo ven (Usuario.rol), según "Usuarios del sistema" de
- * docs/02. Sin `roles` lo ve todo el mundo. El admin ve todo. Esto solo
- * ordena el menú: los permisos reales los valida el backend.
+- Módulos del menú, en el orden de docs/08. Los que todavía no tienen
+- `ruta` muestran el aviso "en desarrollo".
+- `roles`: quiénes lo ven (Usuario.rol), según "Usuarios del sistema" de
+- docs/02. Sin `roles` lo ve todo el mundo. El admin ve todo. Esto solo
+- ordena el menú: los permisos reales los valida el backend.
  */
 const MODULOS = [
   { id: "dashboard", texto: "Dashboard", icono: "inicio", ruta: "/" },
-  { id: "ventas", texto: "Ventas", icono: "ventas", roles: ["gerente", "vendedor"] },
+  { id: "ventas", texto: "Ventas", icono: "ventas", ruta: "/ventas", roles: ["gerente", "vendedor"] },
   { id: "produccion", texto: "Producción", icono: "produccion", roles: ["gerente", "operario"] },
   { id: "inventario", texto: "Inventario", icono: "inventario", roles: ["gerente", "operario"] },
   { id: "compras", texto: "Compras", icono: "compras", roles: ["gerente"] },
@@ -91,7 +91,12 @@ export function Sidebar() {
             {modulos.map((m) => (
               <li key={m.id}>
                 {m.ruta ? (
-                  <NavLink to={m.ruta} end className={({ isActive }) => claseEnlace(isActive)} onClick={() => setAbierto(false)}>
+                  <NavLink
+                    to={m.ruta}
+                    end={m.ruta === "/"}
+                    className={({ isActive }) => claseEnlace(isActive)}
+                    onClick={() => setAbierto(false)}
+                  >
                     <Icono nombre={m.icono} />
                     {m.texto}
                   </NavLink>
