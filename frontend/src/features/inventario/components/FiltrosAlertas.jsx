@@ -1,8 +1,8 @@
 /**
  * FiltrosAlertas.jsx — Filtros del listado de alertas de stock.
  *
- * `local` se envía a la API; `severidad` se aplica en memoria sobre la lista
- * simple que devuelve `/inventory/alertas-stock/`.
+ * El local activo se elige en la barra superior global (`TopBar`); aquí solo
+ * se filtra por severidad en memoria.
  */
 
 import { useId } from "react";
@@ -19,32 +19,12 @@ export function FiltrosAlertas({
   filtros,
   setFiltro,
   limpiarFiltros,
-  opcionesLocal = [],
 }) {
   const idBase = useId();
-  const hayFiltros = Object.values(filtros).some(Boolean);
+  const hayFiltros = Boolean(filtros.severidad);
 
   return (
     <div className="mb-4 flex flex-wrap items-end gap-3 rounded-tarjeta border border-borde bg-superficie px-5 py-4 shadow-tarjeta">
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={`${idBase}-local`} className={claseEtiqueta}>
-          Local
-        </label>
-        <select
-          id={`${idBase}-local`}
-          value={filtros.local}
-          onChange={(e) => setFiltro("local")(e.target.value)}
-          className={claseSelect}
-        >
-          <option value="">Todos</option>
-          {opcionesLocal.map((local) => (
-            <option key={local.valor} value={local.valor}>
-              {local.etiqueta}
-            </option>
-          ))}
-        </select>
-      </div>
-
       <div className="flex flex-col gap-1.5">
         <label htmlFor={`${idBase}-severidad`} className={claseEtiqueta}>
           Nivel de alerta

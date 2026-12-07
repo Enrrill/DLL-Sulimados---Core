@@ -10,8 +10,8 @@
 import { useState } from "react";
 import { Button } from "../../../components/Button";
 import { TextField } from "../../../components/TextField";
-import { CampoSelect } from "./CampoSelect";
-import { Modal } from "./Modal";
+import { CampoSelect } from "../../../components/CampoSelect";
+import { Modal } from "../../../components/Modal";
 import { ORIGENES_LOTE_OPCIONES } from "../utils/lotes";
 
 const ID_FORMULARIO = "form-crear-lote";
@@ -29,32 +29,36 @@ function esNumero(valor) {
   return String(valor ?? "").trim() !== "" && !Number.isNaN(numero(valor));
 }
 
-const VACIO = {
+const crearEstadoInicial = (localInicial) => ({
   material: "",
-  local: "",
+  local: localInicial ? String(localInicial) : "",
   numero_lote: "",
   cantidad: "",
   costo_unitario: "",
   moneda: "USD",
   fecha_vencimiento: "",
   origen: "DIRECTA",
-};
+});
 
 export function ModalLote({
   opcionesMaterial = [],
   opcionesLocal = [],
+  localInicial = "",
   onGuardar,
   onCerrar,
 }) {
-  const [datos, setDatos] = useState(VACIO);
+  const [datos, setDatos] = useState(() => crearEstadoInicial(localInicial));
   const [errores, setErrores] = useState({});
+  const [errorServidor, setErrorServidor] = useState("");
+  const [enviando, setEnviando] = useState(false);
 
   function cambiar(campo, valor) {
     setDatos((previos) => ({ ...previos, [campo]: valor }));
     setErrores((previos) => ({ ...previos, [campo]: undefined }));
+    setErrorServidor("");
   }
 
-  function enviar(evento) {
+  async function enviar(evento) {
     evento.preventDefault();
     const nuevos = {};
 
@@ -75,16 +79,25 @@ export function ModalLote({
       return;
     }
 
-    onGuardar({
-      material: datos.material,
-      local: datos.local,
-      numero_lote: datos.numero_lote.trim(),
-      cantidad: datos.cantidad.trim(),
-      costo_unitario: datos.costo_unitario.trim(),
-      moneda: datos.moneda,
-      fecha_vencimiento: datos.fecha_vencimiento || null,
-      origen: datos.origen,
-    });
+    setEnviando(true);
+    setErrorServidor("");
+    try {
+      const resultado = await onGuardar({
+        material: datos.material,
+        local: datos.local,
+        numero_lote: datos.numero_lote.trim(),
+        cantidad: datos.cantidad.trim().replace(",", "."),
+        costo_unitario: datos.costo_unitario.trim().replace(",", "."),
+        moneda: datos.moneda,
+        fecha_vencimiento: datos.fecha_vencimiento || null,
+        origen: datos.origen,
+      });
+      if (resultado && !resultado.ok && resultado.mensaje) {
+        setErrorServidor(resultado.mensaje);
+      }
+    } finally {
+      setEnviando(false);
+    }
   }
 
   return (
@@ -95,10 +108,10 @@ export function ModalLote({
       ancho="lg"
       pie={
         <>
-          <Button variant="secondary" inline onClick={onCerrar}>
+          <Button variant="secondary" inline onClick={onCerrar} disabled={enviando}>
             Cancelar
           </Button>
-          <Button type="submit" form={ID_FORMULARIO} inline>
+          <Button type="submit" form={ID_FORMULARIO} inline loading={enviando}>
             Crear lote
           </Button>
         </>
@@ -191,6 +204,15 @@ export function ModalLote({
           value={datos.fecha_vencimiento}
           onChange={(e) => cambiar("fecha_vencimiento", e.target.value)}
         />
+
+        {errorServidor && (
+          <p
+            role="alert"
+            className="rounded-campo border border-peligro/30 bg-peligro/10 px-3 py-2 text-sm text-peligro"
+          >
+            {errorServidor}
+          </p>
+        )}
       </form>
     </Modal>
   );

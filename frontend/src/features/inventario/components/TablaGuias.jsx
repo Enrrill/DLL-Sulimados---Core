@@ -19,8 +19,8 @@ import {
   motivoRechazoGuia,
 } from "../utils/guias";
 import { BadgeEstadoGuia } from "./BadgeEstadoGuia";
-import { ContenedorTabla } from "./ContenedorTabla";
-import { PaginacionSimple } from "./PaginacionSimple";
+import { ContenedorTabla } from "../../../components/ContenedorTabla";
+import { PaginacionSimple } from "../../../components/PaginacionSimple";
 
 const th =
   "px-4 py-2.5 text-left text-xs font-medium text-texto-secundario whitespace-nowrap bg-superficie-suave";

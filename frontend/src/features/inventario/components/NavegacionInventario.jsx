@@ -1,8 +1,10 @@
 /**
  * NavegacionInventario.jsx — Subnavegación del módulo de Inventario.
  *
- * Enlaza todas las subvistas finales del módulo. Se filtra con la matriz RBAC
- * (`usePermisos`): el vendedor no ve Movimientos ni Consolidado/Valorización.
+ * Enlaza las subvistas finales del módulo. Se filtra con la matriz RBAC
+ * (`usePermisos`): el vendedor no ve Consolidado/Valorización.
+ *
+ * Los *Movimientos de stock* se movieron a `/auditoria/movimientos`.
  */
 
 import { NavLink } from "react-router-dom";
@@ -12,20 +14,13 @@ import { usePermisos } from "../../../hooks/usePermisos";
 const EN_DESARROLLO = "Esta sección de Inventario se habilitará en un paso posterior.";
 
 const ITEMS = [
-  { id: "catalogo", texto: "Catálogo", ruta: "/inventario", disponible: true },
+  { id: "stock", texto: "Stock", ruta: "/inventario", disponible: true },
   { id: "lotes", texto: "Lotes", ruta: "/inventario/lotes", disponible: true },
   {
     id: "transferencias",
     texto: "Transferencias",
     ruta: "/inventario/transferencias",
     accion: "VER_TRANSFERENCIAS",
-    disponible: true,
-  },
-  {
-    id: "movimientos",
-    texto: "Movimientos",
-    ruta: "/inventario/movimientos",
-    accion: "VER_MOVIMIENTOS",
     disponible: true,
   },
   {

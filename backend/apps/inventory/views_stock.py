@@ -1,7 +1,9 @@
-"""Vistas de stock, movimientos y catálogo (RF-16 y RF-17).
+"""Vistas de stock y movimientos (RF-16).
 
 Dominio de Enrrill: los viewsets solo despachan a la capa de servicios
 y a los serializadores; sin lógica de negocio.
+
+El catálogo maestro vive en ``backend.apps.catalog.views``.
 """
 
 from django.core.exceptions import PermissionDenied
@@ -11,16 +13,6 @@ from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from backend.apps.catalog.models import (
-    Categoria,
-    Material,
-    Producto,
-    Servicio,
-    Subcategoria,
-    Talla,
-    UnidadMedida,
-    VarianteProducto,
-)
 from backend.apps.core.models import Local
 from backend.apps.inventory import services
 from backend.apps.inventory.models import MovimientoStock
@@ -29,16 +21,6 @@ from backend.apps.inventory.permissions import (
     TienePermisoInventario,
     locales_operables,
     usuario_tiene_permiso,
-)
-from backend.apps.inventory.serializers.catalogo import (
-    CategoriaSerializer,
-    MaterialSerializer,
-    ProductoSerializer,
-    ServicioSerializer,
-    SubcategoriaSerializer,
-    TallaSerializer,
-    UnidadMedidaSerializer,
-    VarianteProductoSerializer,
 )
 from backend.apps.inventory.serializers.stock import (
     MovimientoStockSerializer,
@@ -117,92 +99,3 @@ class MovimientoStockViewSet(viewsets.ReadOnlyModelViewSet):
         ).select_related(
             "local", "material", "variante", "variante__producto"
         )
-
-
-class CatalogoLecturaViewSet(viewsets.ReadOnlyModelViewSet):
-    """Base de los viewsets de solo lectura del catálogo (RF-17).
-
-    Los métodos de escritura responden 405; el permiso es
-    ``catalog.solo_lectura``.
-    """
-
-    permission_classes = [IsAuthenticated, TienePermisoInventario]
-    permiso_requerido = PermisoInventario.CATALOGO_LECTURA
-    http_method_names = ["get", "head", "options"]
-
-
-class CategoriaViewSet(CatalogoLecturaViewSet):
-    """Categorías del catálogo (filtro por ``tipo``)."""
-
-    queryset = Categoria.objects.filter(activo=True)
-    serializer_class = CategoriaSerializer
-    filterset_fields = ["tipo"]
-    search_fields = ["nombre"]
-
-
-class SubcategoriaViewSet(CatalogoLecturaViewSet):
-    """Subcategorías del catálogo (filtro por ``categoria``)."""
-
-    queryset = Subcategoria.objects.filter(activo=True)
-    serializer_class = SubcategoriaSerializer
-    filterset_fields = ["categoria"]
-    search_fields = ["nombre"]
-
-
-class UnidadMedidaViewSet(CatalogoLecturaViewSet):
-    """Unidades de medida oficiales."""
-
-    queryset = UnidadMedida.objects.filter(activo=True)
-    serializer_class = UnidadMedidaSerializer
-    search_fields = ["codigo", "nombre"]
-
-
-class TallaViewSet(CatalogoLecturaViewSet):
-    """Tallas del catálogo."""
-
-    queryset = Talla.objects.filter(activo=True)
-    serializer_class = TallaSerializer
-    search_fields = ["codigo", "nombre"]
-
-
-class MaterialViewSet(CatalogoLecturaViewSet):
-    """Materiales de catálogo (vista de materia prima, RF-17)."""
-
-    queryset = Material.objects.filter(activo=True).select_related(
-        "categoria", "unidad_medida"
-    )
-    serializer_class = MaterialSerializer
-    filterset_fields = ["categoria", "unidad_medida", "es_continuo"]
-    search_fields = ["codigo", "nombre"]
-
-
-class ProductoViewSet(CatalogoLecturaViewSet):
-    """Productos del catálogo (vista de productos, RF-17)."""
-
-    queryset = Producto.objects.filter(activo=True).select_related(
-        "subcategoria"
-    )
-    serializer_class = ProductoSerializer
-    filterset_fields = ["subcategoria", "tipo"]
-    search_fields = ["codigo", "nombre"]
-
-
-class VarianteProductoViewSet(CatalogoLecturaViewSet):
-    """Variantes stockeables de producto."""
-
-    queryset = VarianteProducto.objects.filter(
-        activo=True, producto__activo=True
-    ).select_related("producto", "talla")
-    serializer_class = VarianteProductoSerializer
-    filterset_fields = ["producto", "talla"]
-    search_fields = ["sku", "codigo_barras", "color"]
-
-
-class ServicioViewSet(CatalogoLecturaViewSet):
-    """Servicios del catálogo."""
-
-    queryset = Servicio.objects.filter(activo=True).select_related(
-        "unidad_medida"
-    )
-    serializer_class = ServicioSerializer
-    search_fields = ["nombre"]

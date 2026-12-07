@@ -9,8 +9,8 @@
 
 import { useState } from "react";
 import { Button } from "../../../components/Button";
-import { CampoSelect } from "./CampoSelect";
-import { Modal } from "./Modal";
+import { CampoSelect } from "../../../components/CampoSelect";
+import { Modal } from "../../../components/Modal";
 import { BadgeEstadoLote } from "./BadgeEstadoLote";
 import { ESTADOS_LOTE_OPCIONES, etiquetaLote } from "../utils/lotes";
 

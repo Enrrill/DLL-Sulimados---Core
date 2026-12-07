@@ -13,6 +13,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAviso } from "../../../hooks/useAviso";
+import { useLocalActivo } from "../../../hooks/useLocalActivo";
 import { manejarErrorHttp } from "../../../services/errores";
 import {
   agregarLocal,
@@ -30,7 +31,6 @@ import {
 import { useCatalogosInventario } from "./useCatalogosInventario";
 
 const FILTROS_INICIALES = Object.freeze({
-  local: "",
   material: "",
 });
 
@@ -50,6 +50,7 @@ function mensajeDeError(normalizado) {
 
 export function useNivelesMinimos() {
   const mostrarAviso = useAviso((s) => s.mostrar);
+  const localActivo = useLocalActivo((s) => s.localId);
   const { locales, opcionesMaterial } = useCatalogosInventario();
 
   const [niveles, setNiveles] = useState([]);
@@ -69,7 +70,11 @@ export function useNivelesMinimos() {
     setError(null);
 
     try {
-      const info = await listarNivelesMinimos({ page: pagina, ...filtros });
+      const info = await listarNivelesMinimos({
+        page: pagina,
+        local: localActivo ?? "",
+        ...filtros,
+      });
       setNiveles(info.results);
       setPaginaInfo(info);
     } catch (err) {
@@ -91,12 +96,18 @@ export function useNivelesMinimos() {
     } finally {
       setCargando(false);
     }
-  }, [pagina, filtros]);
+  }, [pagina, filtros, localActivo]);
 
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- listado remoto paginado
     cargar();
   }, [cargar, version]);
+
+  /* Al cambiar de local se vuelve a la primera página. */
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- reinicio de página al cambiar de contexto
+    setPagina(1);
+  }, [localActivo]);
 
   const opcionesLocal = useMemo(() => {
     const lista = locales.map((local) => ({ ...local }));

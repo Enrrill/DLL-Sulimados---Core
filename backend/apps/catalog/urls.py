@@ -1,14 +1,13 @@
 """URLs de la API para el módulo catálogo.
 
 Prefijo global: ``/api/v1/catalog/`` (ver ``backend/config/urls.py``).
-Solo lectura (RF-17): los viewsets viven en
-``backend.apps.inventory.views_stock`` y **solo Enrrill** modifica este
-archivo (acuerdo del plan de tareas).
+
+Lectura para todos los roles; escritura solo ``admin``/``gerente`` (RF-10).
 """
 
 from rest_framework.routers import DefaultRouter
 
-from backend.apps.inventory.views_stock import (
+from backend.apps.catalog.views import (
     CategoriaViewSet,
     MaterialViewSet,
     ProductoViewSet,

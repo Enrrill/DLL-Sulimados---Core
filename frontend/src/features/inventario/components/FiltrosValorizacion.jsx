@@ -1,8 +1,8 @@
 /**
- * FiltrosValorizacion.jsx — Filtros de `local` y `material`.
+ * FiltrosValorizacion.jsx — Filtro de `material` para valorización.
  *
- * La valorización del backend solo admite estos dos filtros y siempre
- * devuelve montos en USD.
+ * El local activo se elige en la barra superior global (`TopBar`); los
+ * montos se expresan siempre en USD.
  */
 
 import { useId } from "react";
@@ -18,33 +18,13 @@ export function FiltrosValorizacion({
   filtros,
   setFiltro,
   limpiarFiltros,
-  opcionesLocal = [],
   opcionesMaterial = [],
 }) {
   const idBase = useId();
-  const hayFiltros = Boolean(filtros.local || filtros.material);
+  const hayFiltros = Boolean(filtros.material);
 
   return (
     <div className="mb-4 flex flex-wrap items-end gap-3 rounded-tarjeta border border-borde bg-superficie px-5 py-4 shadow-tarjeta">
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={`${idBase}-local`} className={claseEtiqueta}>
-          Local
-        </label>
-        <select
-          id={`${idBase}-local`}
-          value={filtros.local}
-          onChange={(e) => setFiltro("local")(e.target.value)}
-          className={claseSelect}
-        >
-          <option value="">Todos</option>
-          {opcionesLocal.map((local) => (
-            <option key={local.valor} value={local.valor}>
-              {local.etiqueta}
-            </option>
-          ))}
-        </select>
-      </div>
-
       <div className="flex min-w-[240px] flex-1 flex-col gap-1.5">
         <label htmlFor={`${idBase}-material`} className={claseEtiqueta}>
           Material

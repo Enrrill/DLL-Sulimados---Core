@@ -17,6 +17,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAviso } from "../../../hooks/useAviso";
+import { useLocalActivo } from "../../../hooks/useLocalActivo";
 import { manejarErrorHttp } from "../../../services/errores";
 import {
   agregarLocal,
@@ -26,7 +27,7 @@ import {
   resolverLocales,
 } from "../../../services/locales";
 import { paginaVacia } from "../../../utils/paginacion";
-import { listarMateriales } from "../api/inventarioService";
+import { listarMateriales } from "../../catalogo/api/catalogoService";
 import {
   cambiarEstadoLote,
   crearLote,
@@ -39,7 +40,6 @@ import {
 const MAX_PAGINAS_MATERIALES = 25;
 
 const FILTROS_INICIALES = Object.freeze({
-  local: "",
   material: "",
   estado: "",
   vencimiento: "",
@@ -78,6 +78,7 @@ function mensajeDe(error) {
 
 export function useLotes() {
   const mostrarAviso = useAviso((s) => s.mostrar);
+  const localActivo = useLocalActivo((s) => s.localId);
 
   const [lotes, setLotes] = useState([]);
   const [paginaInfo, setPaginaInfo] = useState(() => paginaVacia());
@@ -100,7 +101,11 @@ export function useLotes() {
     setError(null);
 
     try {
-      const info = await listarLotes({ page: pagina, ...filtros });
+      const info = await listarLotes({
+        page: pagina,
+        local: localActivo ?? "",
+        ...filtros,
+      });
       setLotes(info.results);
       setPaginaInfo(info);
     } catch (err) {
@@ -122,12 +127,18 @@ export function useLotes() {
     } finally {
       setCargando(false);
     }
-  }, [pagina, filtros]);
+  }, [pagina, filtros, localActivo]);
 
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- listado remoto paginado
     cargar();
   }, [cargar, version]);
+
+  /* Al cambiar de local se vuelve a la primera página. */
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- reinicio de página al cambiar de contexto
+    setPagina(1);
+  }, [localActivo]);
 
   /* ── Catálogos de apoyo para los filtros ──────────────────────── */
   useEffect(() => {
@@ -201,11 +212,12 @@ export function useLotes() {
         mostrarAviso(mensajeExito, { tono: "exito" });
         cerrarAccion();
         recargar();
-        return true;
+        return { ok: true };
       } catch (err) {
         const normalizado = manejarErrorHttp(err);
-        mostrarAviso(mensajeDe(normalizado), { tono: "peligro" });
-        return false;
+        const mensaje = mensajeDe(normalizado);
+        mostrarAviso(mensaje, { tono: "peligro" });
+        return { ok: false, mensaje };
       }
     },
     [cerrarAccion, mostrarAviso, recargar]
@@ -216,9 +228,9 @@ export function useLotes() {
       ejecutar(
         () => crearLote(datos),
         `Lote "${datos.numero_lote}" creado correctamente.`
-      ).then((ok) => {
-        if (ok) setPagina(1);
-        return ok;
+      ).then((resultado) => {
+        if (resultado.ok) setPagina(1);
+        return resultado;
       }),
     [ejecutar]
   );

@@ -25,8 +25,8 @@ import {
   unidadDeVariante,
 } from "../utils/guias";
 import { idRelacion } from "../utils/relaciones";
-import { CampoSelect } from "./CampoSelect";
-import { Modal } from "./Modal";
+import { CampoSelect } from "../../../components/CampoSelect";
+import { Modal } from "../../../components/Modal";
 
 const ID_FORMULARIO = "form-guia-transferencia";
 

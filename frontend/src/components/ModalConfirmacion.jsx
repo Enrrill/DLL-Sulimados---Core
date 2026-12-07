@@ -14,7 +14,7 @@
  *   onCerrar        : fn
  */
 
-import { Button } from "../../../components/Button";
+import { Button } from "./Button";
 import { Modal } from "./Modal";
 
 export function ModalConfirmacion({

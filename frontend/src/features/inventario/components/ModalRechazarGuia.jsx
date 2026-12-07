@@ -10,7 +10,7 @@ import { useId, useState } from "react";
 import { Button } from "../../../components/Button";
 import { localesInvolucrados } from "../utils/presentacion";
 import { codigoGuia } from "../utils/guias";
-import { Modal } from "./Modal";
+import { Modal } from "../../../components/Modal";
 
 export function ModalRechazarGuia({ guia, onGuardar, onCerrar }) {
   const idMotivo = useId();

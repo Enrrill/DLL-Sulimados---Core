@@ -6,11 +6,25 @@
  */
 
 import { cantidad as formatoCantidad } from "../../../utils/formato";
-import { PaginacionSimple } from "./PaginacionSimple";
+import { PaginacionSimple } from "../../../components/PaginacionSimple";
 
 const th =
   "px-4 py-2.5 text-left text-xs font-medium text-texto-secundario whitespace-nowrap bg-superficie-suave";
 const td = "px-4 py-3 text-sm";
+
+function BotonAccion({ children, onClick, peligro = false }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-campo px-2 py-1 text-xs font-medium transition-colors duration-120 hover:bg-fondo ${
+        peligro ? "text-peligro" : "text-marca"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
 
 export function TablaCatalogoMateriales({
   materiales = [],
@@ -20,6 +34,9 @@ export function TablaCatalogoMateriales({
   cargando = false,
   error = null,
   onReintentar,
+  puedeEscribir = false,
+  onEditar,
+  onEliminar,
 }) {
   const totalPaginas = Math.max(1, Math.ceil(materiales.length / porPagina));
   const paginaSegura = Math.min(Math.max(1, pagina), totalPaginas);
@@ -77,6 +94,9 @@ export function TablaCatalogoMateriales({
               <th className={th}>Unidad de medida</th>
               <th className={`${th} text-center`}>Continuo</th>
               <th className={`${th} text-right`}>Stock mínimo global</th>
+              {puedeEscribir && (
+                <th className={`${th} text-right`}>Acciones</th>
+              )}
             </tr>
           </thead>
 
@@ -117,6 +137,20 @@ export function TablaCatalogoMateriales({
                     ? "—"
                     : formatoCantidad(material.stock_minimo_global)}
                 </td>
+
+                {puedeEscribir && (
+                  <td className={`${td} text-right whitespace-nowrap`}>
+                    <BotonAccion onClick={() => onEditar?.("material", material)}>
+                      Editar
+                    </BotonAccion>
+                    <BotonAccion
+                      peligro
+                      onClick={() => onEliminar?.("material", material)}
+                    >
+                      Eliminar
+                    </BotonAccion>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

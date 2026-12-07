@@ -1,17 +1,20 @@
 /**
- * MovimientosPage.jsx — Pantalla `/inventario/movimientos`.
+ * MovimientosPage.jsx — Pantalla `/auditoria/movimientos`.
  *
  * Auditoría de solo lectura (`admin`, `gerente`, `operario`). El `vendedor`
  * no entra: la subnavegación oculta el enlace y esta pantalla bloquea el
  * acceso directo por URL.
+ *
+ * El endpoint sigue siendo `GET /inventory/movimientos/`: la auditoría muestra
+ * el libro operativo sin duplicar la tabla en el backend.
  */
 
 import { CabeceraPagina } from "../../../app/layout/AppShell";
 import { Button } from "../../../components/Button";
 import { usePermisos } from "../../../hooks/usePermisos";
 import { FiltrosMovimientos } from "../components/FiltrosMovimientos";
-import { NavegacionInventario } from "../components/NavegacionInventario";
-import { SinPermisoInventario } from "../components/SinPermisoInventario";
+import { NavegacionAuditoria } from "../components/NavegacionAuditoria";
+import { SinPermiso } from "../../../components/SinPermiso";
 import { TablaMovimientos } from "../components/TablaMovimientos";
 import { useMovimientos } from "../hooks/useMovimientos";
 
@@ -21,9 +24,9 @@ export function MovimientosPage() {
   if (!puede(ACCIONES.VER_MOVIMIENTOS)) {
     return (
       <>
-        <CabeceraPagina titulo="Inventario · Movimientos" />
-        <NavegacionInventario />
-        <SinPermisoInventario
+        <CabeceraPagina titulo="Auditoría · Movimientos" />
+        <NavegacionAuditoria />
+        <SinPermiso
           mensaje="No tiene permisos para esta operación"
           detalle="La auditoría de movimientos está disponible para admin, gerente y operario."
         />
@@ -39,7 +42,7 @@ function ContenidoMovimientos() {
 
   return (
     <>
-      <CabeceraPagina titulo="Inventario · Movimientos">
+      <CabeceraPagina titulo="Auditoría · Movimientos">
         <Button
           variant="secondary"
           inline
@@ -50,7 +53,7 @@ function ContenidoMovimientos() {
         </Button>
       </CabeceraPagina>
 
-      <NavegacionInventario />
+      <NavegacionAuditoria />
 
       <FiltrosMovimientos
         filtros={movimientos.filtros}

@@ -7,7 +7,7 @@ tags:
   - estructura
   - especificacion
 created: 2026-11-04
-version: 0.2
+version: 0.4
 ---
 
 # 08 Estructura del frontend
@@ -78,16 +78,44 @@ features/inventario/
 | Feature | Páginas | RF |
 | --- | --- | --- |
 | `auth` | Login, Registro (SignUp), Perfil y configuración de usuario | RF-01, RF-03 |
-| `auditoria` | Bitácora de usuarios, Bitácora de stock, Panel admin con filtros | RF-06–RF-09 |
+| `auditoria` | Movimientos de stock (libro operativo) y bitácoras append-only | RF-06–RF-09, RF-16 |
 | `catalogo` | Materiales, Productos (+variantes), Servicios, UM y tallas | RF-10–RF-15 (RF-12 ext) |
-| `inventario` | Vista de productos, Vista de materia prima, Transferencias (solicitar/despachar/recibir) | RF-16–RF-24 |
+| `inventario` | Stock por local: productos y materia prima; Lotes, Transferencias (solicitar/despachar/recibir), Niveles mínimos, Alertas, Consolidado y Valorización | RF-16–RF-24 |
 | `compras` | Proveedores, Órdenes de compra, Recepción, Comparador de precios | RF-25–RF-29 |
-| `produccion` | Órdenes de producción, Tablero de ruta por paso, Registro de consumo y máquina | RF-30–RF-35 |
+| `produccion` | Materia prima operativa (lotes, consumo, desperdicio); Órdenes de producción, Tablero de ruta por paso, Máquina | RF-30–RF-35 |
 | `ventas` | Pedidos abiertos, Ventas (facturadas/entregadas), Factura propia, Nota de entrega | RF-36–RF-43 |
 | `precios` | Matriz de consulta (vendedor), Matriz de mantenimiento (admin) | RF-44–RF-47 |
 | `rrhh` | Trabajadores (cargo, locales, login) — *nómina diferida* | RF-48 (RF-49–RF-51 diferidos) |
 | `documentos` | Generador por tipo de documento, Repositorio con búsqueda | RF-52–RF-55 |
 | `reportes` | Dashboard por rol, Reportes exportables | RF-56–RF-58 |
+
+### Separación de materia prima y movimientos (Fase 1)
+La materia prima se entiende en tres capas y cada una vive en un módulo:
+
+| Capa | Módulo | Backend |
+| --- | --- | --- |
+| Definición (material, UM, categoría) | `catalogo` | `/catalog/materiales/`, `/catalog/unidades-medida/` |
+| Saldo y lotes por local | `inventario` | `/inventory/stocks/?tipo=material`, `/inventory/lotes/` |
+| Consumo y desperdicio | `produccion` | `/inventory/lotes/{id}/consumo/`, `.../marcar-desperdicio/` |
+
+`inventario` conserva una vista de materia prima, pero es de **stock por local**, no el catálogo maestro (RF-17). Los productos terminados se consultan por variante en el mismo stock por local.
+
+Los **movimientos de stock** se muestran en `auditoria` (`/auditoria/movimientos`) reutilizando `GET /inventory/movimientos/`. `MovimientoStock` sigue siendo el libro operativo del backend; las tablas append-only `BitacoraAccion` y `BitacoraStock` se exponen en la Fase 4.
+
+### CRUD del catálogo y local activo (Fase 2 y Fase 5)
+
+El catálogo maestro (`/catalogo`) ya permite escritura real sobre los endpoints de `catalog`:
+
+| Acción | Endpoint | Rol |
+| --- | --- | --- |
+| Leer | `GET /catalog/{categorias,subcategorias,unidades-medida,tallas,materiales,productos,variantes,servicios}/` | todos |
+| Crear | `POST /catalog/<recurso>/` | `admin`, `gerente` |
+| Editar | `PATCH /catalog/<recurso>/{id}/` | `admin`, `gerente` |
+| Eliminar | `DELETE /catalog/<recurso>/{id}/` (baja lógica `activo=False`) | `admin`, `gerente` |
+
+La pantalla usa un único formulario declarativo (`ModalCatalogo`) para las ocho entidades y reactiva automáticamente un registro dado de baja cuando se vuelve a crear con la misma clave única (código, SKU o nombre + tipo). La columna «Categoría» de productos muestra la categoría raíz (`subcategoria.categoria.nombre`), no la subcategoría.
+
+El **local activo** vive en `hooks/useLocalActivo.js` (Zustand, sin persistencia). `TopBar` lo renderiza una sola vez en `AppShell`: los usuarios globales pueden elegir cualquier local o «Todos los locales»; el resto queda fijado a su local. `useStockLocal`, `useLotes`, `useNivelesMinimos`, `useAlertasStock` y `useValorizacion` leen ese valor y reinician la paginación al cambiarlo. Catálogo es global y no depende del local; el stock consolidado se reserva a usuarios globales.
 
 ## Componentes UI compartidos (Tailwind)
 
@@ -105,7 +133,7 @@ features/inventario/
 
 ## Reglas de comportamiento
 
-1. **El selector del `local` activo** alimenta la consulta de todas las pantallas y se guarda en `LocalProvider`; por defecto el usuario entra al local que tiene asignado.
+1. **El selector del `local` activo** alimenta la consulta de todas las pantallas y se guarda en el store `useLocalActivo` (Zustand); por defecto el usuario entra al local que tiene asignado y solo los usuarios globales pueden cambiarlo o elegir «Todos».
 2. Los estados de los pedidos se muestran como **badges y TimelineEstados**; la SPA solo bloquea botones, el estado real lo controla el backend ([04 Arquitectura del monolito modular](04-arquitectura-del-monolito-modular.md#reglas-de-modularidad-obligatorias-para-el-código)).
 3. Toda escritura genera el mensaje de confirmación con detalle de lo que hará (p. ej. "consumir 1.8 m del lote PARR-0123, restante 8.2 m").
 4. Nada de lógica de precios en el frontend: el precio lo calcula la API; si se pierde la conexión, se recalcula al reconectar.

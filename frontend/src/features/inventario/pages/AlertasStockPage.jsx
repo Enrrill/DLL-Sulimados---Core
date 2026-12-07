@@ -34,7 +34,6 @@ export function AlertasStockPage() {
         filtros={alertas.filtros}
         setFiltro={alertas.setFiltro}
         limpiarFiltros={alertas.limpiarFiltros}
-        opcionesLocal={alertas.opcionesLocal}
       />
 
       <TablaAlertas

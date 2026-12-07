@@ -10,7 +10,7 @@ import { useState } from "react";
 import { Button } from "../../../components/Button";
 import { localesInvolucrados } from "../utils/presentacion";
 import { codigoGuia, cantidadLineas } from "../utils/guias";
-import { Modal } from "./Modal";
+import { Modal } from "../../../components/Modal";
 
 export function ModalDespacharGuia({ guia, onConfirmar, onCerrar }) {
   const [enviando, setEnviando] = useState(false);

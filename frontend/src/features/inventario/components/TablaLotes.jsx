@@ -11,7 +11,7 @@
  */
 
 import { BadgeEstadoLote } from "./BadgeEstadoLote";
-import { PaginacionSimple } from "./PaginacionSimple";
+import { PaginacionSimple } from "../../../components/PaginacionSimple";
 
 const th =
   "px-4 py-2.5 text-left text-xs font-medium text-texto-secundario whitespace-nowrap bg-superficie-suave";

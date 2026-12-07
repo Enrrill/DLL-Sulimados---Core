@@ -12,7 +12,7 @@
 import { useState } from "react";
 import { Button } from "../../../components/Button";
 import { TextField } from "../../../components/TextField";
-import { Modal } from "./Modal";
+import { Modal } from "../../../components/Modal";
 import { esLoteContinuo, etiquetaLote } from "../utils/lotes";
 
 const ID_FORMULARIO = "form-desperdicio-lote";

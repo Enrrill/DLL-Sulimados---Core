@@ -1,11 +1,11 @@
 /**
- * SinPermisoInventario.jsx — Bloqueo visual para subvistas restringidas.
+ * SinPermiso.jsx — Bloqueo visual para subvistas restringidas.
  *
  * El backend sigue siendo la autoridad y puede responder `403`; este aviso
  * evita mostrar una tabla vacía cuando un rol entra por URL directa.
  */
 
-export function SinPermisoInventario({
+export function SinPermiso({
   mensaje = "No tiene permisos para esta operación",
   detalle = "Esta sección está reservada a los roles admin y gerente.",
 }) {

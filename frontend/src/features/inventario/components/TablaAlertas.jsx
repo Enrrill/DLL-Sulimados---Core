@@ -18,7 +18,7 @@ import {
   tipoItem,
 } from "../utils/presentacion";
 import { BadgeSeveridadAlerta } from "./BadgeSeveridadAlerta";
-import { ContenedorTabla } from "./ContenedorTabla";
+import { ContenedorTabla } from "../../../components/ContenedorTabla";
 
 const th =
   "px-4 py-2.5 text-left text-xs font-medium text-texto-secundario whitespace-nowrap bg-superficie-suave";

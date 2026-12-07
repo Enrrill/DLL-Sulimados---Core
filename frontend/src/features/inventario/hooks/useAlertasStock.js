@@ -7,24 +7,17 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLocalActivo } from "../../../hooks/useLocalActivo";
 import { manejarErrorHttp } from "../../../services/errores";
-import {
-  agregarLocal,
-  extraerLocalesDeRegistros,
-  opcionesLocales,
-  ordenarLocales,
-} from "../../../services/locales";
 import { listarAlertasStock } from "../api/inventarioService";
 import { severidadAlerta } from "../utils/alertas";
-import { useCatalogosInventario } from "./useCatalogosInventario";
 
 const FILTROS_INICIALES = Object.freeze({
-  local: "",
   severidad: "",
 });
 
 export function useAlertasStock() {
-  const { locales } = useCatalogosInventario({ incluirMateriales: false });
+  const localActivo = useLocalActivo((s) => s.localId);
 
   const [alertas, setAlertas] = useState([]);
   const [filtros, setFiltros] = useState(FILTROS_INICIALES);
@@ -40,32 +33,22 @@ export function useAlertasStock() {
     setError(null);
 
     try {
-      const lista = await listarAlertasStock({ local: filtros.local });
+      const lista = await listarAlertasStock({ local: localActivo ?? "" });
       setAlertas(lista);
     } catch (err) {
-      const normalizado = manejarErrorHttp(err, {
-        al404: () => {
-          if (filtros.local) setFiltros((previos) => ({ ...previos, local: "" }));
-        },
-      });
+      const normalizado = manejarErrorHttp(err);
 
       setError(normalizado.message);
       setAlertas([]);
     } finally {
       setCargando(false);
     }
-  }, [filtros.local]);
+  }, [localActivo]);
 
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- listado remoto
     cargar();
   }, [cargar, version]);
-
-  const opcionesLocal = useMemo(() => {
-    const lista = locales.map((local) => ({ ...local }));
-    extraerLocalesDeRegistros(alertas).forEach((local) => agregarLocal(lista, local));
-    return opcionesLocales(ordenarLocales(lista));
-  }, [locales, alertas]);
 
   const alertasFiltradas = useMemo(() => {
     if (!filtros.severidad) return alertas;
@@ -94,6 +77,5 @@ export function useAlertasStock() {
     cargando,
     error,
     recargar,
-    opcionesLocal,
   };
 }

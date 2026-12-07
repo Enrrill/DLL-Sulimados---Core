@@ -1,9 +1,9 @@
 /**
  * FiltrosLotes.jsx — Filtros del listado de lotes.
  *
- * `local`, `material`, `estado` y `vencimiento` (`vencido` | `vigente` |
- * `sin_fecha`). Los selectores se alimentan de la API de catálogo y de la
- * resolución de locales; no se infiere alcance local.
+ * `material`, `estado` y `vencimiento` (`vencido` | `vigente` | `sin_fecha`).
+ * El local activo se elige en la barra superior global (`TopBar`); los
+ * selectores se alimentan de la API de catálogo.
  */
 
 import { useId } from "react";
@@ -28,7 +28,6 @@ export function FiltrosLotes({
   filtros,
   setFiltro,
   limpiarFiltros,
-  opcionesLocal = [],
   opcionesMaterial = [],
 }) {
   const idBase = useId();
@@ -36,25 +35,6 @@ export function FiltrosLotes({
 
   return (
     <div className="mb-4 flex flex-wrap items-end gap-3 rounded-tarjeta border border-borde bg-superficie px-5 py-4 shadow-tarjeta">
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={`${idBase}-local`} className={claseEtiqueta}>
-          Local
-        </label>
-        <select
-          id={`${idBase}-local`}
-          value={filtros.local}
-          onChange={(e) => setFiltro("local")(e.target.value)}
-          className={claseSelect}
-        >
-          <option value="">Todos</option>
-          {opcionesLocal.map((local) => (
-            <option key={local.valor} value={local.valor}>
-              {local.etiqueta}
-            </option>
-          ))}
-        </select>
-      </div>
-
       <div className="flex min-w-[220px] flex-1 flex-col gap-1.5">
         <label htmlFor={`${idBase}-material`} className={claseEtiqueta}>
           Material

@@ -13,9 +13,9 @@ const DashboardPage = lazy(() =>
     default: m.DashboardPage,
   }))
 );
-const InventarioPage = lazy(() =>
-  import("../features/inventario/pages/InventarioPage").then((m) => ({
-    default: m.InventarioPage,
+const StockPage = lazy(() =>
+  import("../features/inventario/pages/StockPage").then((m) => ({
+    default: m.StockPage,
   }))
 );
 const LotesPage = lazy(() =>
@@ -33,11 +33,6 @@ const AlertasStockPage = lazy(() =>
     default: m.AlertasStockPage,
   }))
 );
-const MovimientosPage = lazy(() =>
-  import("../features/inventario/pages/MovimientosPage").then((m) => ({
-    default: m.MovimientosPage,
-  }))
-);
 const StockConsolidadoPage = lazy(() =>
   import("../features/inventario/pages/StockConsolidadoPage").then((m) => ({
     default: m.StockConsolidadoPage,
@@ -51,6 +46,21 @@ const ValorizacionPage = lazy(() =>
 const TransferenciasPage = lazy(() =>
   import("../features/inventario/pages/TransferenciasPage").then((m) => ({
     default: m.TransferenciasPage,
+  }))
+);
+const CatalogoPage = lazy(() =>
+  import("../features/catalogo/pages/CatalogoPage").then((m) => ({
+    default: m.CatalogoPage,
+  }))
+);
+const MovimientosPage = lazy(() =>
+  import("../features/auditoria/pages/MovimientosPage").then((m) => ({
+    default: m.MovimientosPage,
+  }))
+);
+const MateriaPrimaPage = lazy(() =>
+  import("../features/produccion/pages/MateriaPrimaPage").then((m) => ({
+    default: m.MateriaPrimaPage,
   }))
 );
 
@@ -76,18 +86,18 @@ export function AppRouter() {
         <Route element={<RutaProtegida />}>
           <Route element={<AppShell />}>
             <Route path="/" element={<DashboardPage />} />
-            {/* ── Módulo Inventario (feature/modulo-productos) ── */}
-            <Route path="/inventario" element={<InventarioPage />} />
+
+            {/* ── Catálogo maestro (definiciones) ── */}
+            <Route path="/catalogo" element={<CatalogoPage />} />
+
+            {/* ── Inventario: stock por local y control ── */}
+            <Route path="/inventario" element={<StockPage />} />
             <Route path="/inventario/lotes" element={<LotesPage />} />
             <Route
               path="/inventario/niveles-minimos"
               element={<NivelesMinimosPage />}
             />
             <Route path="/inventario/alertas" element={<AlertasStockPage />} />
-            <Route
-              path="/inventario/movimientos"
-              element={<MovimientosPage />}
-            />
             <Route
               path="/inventario/consolidado"
               element={<StockConsolidadoPage />}
@@ -99,6 +109,28 @@ export function AppRouter() {
             <Route
               path="/inventario/transferencias"
               element={<TransferenciasPage />}
+            />
+
+            {/* ── Producción: materia prima (Fase 1) ── */}
+            <Route
+              path="/produccion/materia-prima"
+              element={<MateriaPrimaPage />}
+            />
+
+            {/* ── Auditoría: movimientos de stock ── */}
+            <Route
+              path="/auditoria/movimientos"
+              element={<MovimientosPage />}
+            />
+            <Route
+              path="/auditoria"
+              element={<Navigate to="/auditoria/movimientos" replace />}
+            />
+
+            {/* Compatibilidad: la pantalla se movió a Auditoría. */}
+            <Route
+              path="/inventario/movimientos"
+              element={<Navigate to="/auditoria/movimientos" replace />}
             />
           </Route>
         </Route>

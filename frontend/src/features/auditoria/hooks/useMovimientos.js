@@ -17,8 +17,8 @@ import {
   ordenarLocales,
 } from "../../../services/locales";
 import { paginaVacia } from "../../../utils/paginacion";
-import { listarMovimientos } from "../api/inventarioService";
-import { useCatalogosInventario } from "./useCatalogosInventario";
+import { listarMovimientos } from "../../inventario/api/inventarioService";
+import { useCatalogosInventario } from "../../inventario/hooks/useCatalogosInventario";
 
 const FILTROS_INICIALES = Object.freeze({
   tipo: "",
