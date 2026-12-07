@@ -1,6 +1,7 @@
 import { Outlet } from "react-router-dom";
 import { Aviso } from "../../components/Aviso";
 import { Sidebar } from "./Sidebar";
+import { TopBar } from "./TopBar";
 
 /** Estructura de las páginas internas: menú lateral + contenido de la ruta. */
 export function AppShell() {
@@ -8,6 +9,7 @@ export function AppShell() {
     <div className="flex min-h-full max-[860px]:flex-col">
       <Sidebar />
       <main className="min-w-0 flex-1 px-10 pt-7 pb-12 max-[860px]:px-4 max-[860px]:pt-5 max-[860px]:pb-10">
+        <TopBar />
         <Outlet />
       </main>
       <Aviso />

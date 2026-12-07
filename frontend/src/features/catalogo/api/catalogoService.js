@@ -12,8 +12,12 @@
  *   GET /catalog/tallas/
  *   GET /catalog/servicios/
  *
- * Hoy el catálogo es de solo lectura (`405` en métodos de escritura). La
- * Fase 2 agregará el CRUD real (RF-10) sobre estas mismas rutas.
+ *   POST   /catalog/<recurso>/          → crear (admin/gerente)
+ *   PATCH  /catalog/<recurso>/{id}/     → actualizar
+ *   DELETE /catalog/<recurso>/{id}/     → baja lógica
+ *
+ * El CRUD (RF-10) solo está habilitado para `admin` y `gerente`; el resto de
+ * roles recibe `403` del backend.
  */
 
 import { http } from "../../../services/http";
@@ -116,3 +120,54 @@ export function listarServicios(filtros = {}) {
     "No se pudieron cargar los servicios."
   );
 }
+
+/* ───────────────────────── CRUD DEL CATÁLOGO ───────────────────────── */
+
+/** Recurso de escritura -> ruta base de la API. */
+export const RECURSOS_ESCRITURA = Object.freeze({
+  material: RUTAS_CATALOGO.materiales,
+  producto: RUTAS_CATALOGO.productos,
+  variante: RUTAS_CATALOGO.variantes,
+  servicio: RUTAS_CATALOGO.servicios,
+  categoria: RUTAS_CATALOGO.categorias,
+  subcategoria: RUTAS_CATALOGO.subcategorias,
+  unidad: RUTAS_CATALOGO.unidadesMedida,
+  talla: RUTAS_CATALOGO.tallas,
+});
+
+function rutaDeRecurso(recurso, id) {
+  const base = RECURSOS_ESCRITURA[recurso];
+
+  if (!base) {
+    throw new Error(`Recurso de catálogo desconocido: ${recurso}`);
+  }
+
+  return id == null ? base : `${base}${id}/`;
+}
+
+/** Crea una entidad del catálogo. */
+export async function crearRecurso(recurso, datos, mensaje) {
+  const { data } = await peticion(
+    http.post(rutaDeRecurso(recurso), datos),
+    mensaje || "No se pudo crear el registro del catálogo."
+  );
+  return data;
+}
+
+/** Actualiza una entidad del catálogo (PATCH parcial). */
+export async function actualizarRecurso(recurso, id, datos, mensaje) {
+  const { data } = await peticion(
+    http.patch(rutaDeRecurso(recurso, id), datos),
+    mensaje || "No se pudo actualizar el registro del catálogo."
+  );
+  return data;
+}
+
+/** Aplica baja lógica a una entidad del catálogo. */
+export async function eliminarRecurso(recurso, id, mensaje) {
+  await peticion(
+    http.delete(rutaDeRecurso(recurso, id)),
+    mensaje || "No se pudo eliminar el registro del catálogo."
+  );
+}
+

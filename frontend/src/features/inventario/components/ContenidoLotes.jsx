@@ -59,7 +59,6 @@ export function ContenidoLotes({ titulo, navegacion: Navegacion, descripcion }) 
         filtros={lotes.filtros}
         setFiltro={lotes.setFiltro}
         limpiarFiltros={lotes.limpiarFiltros}
-        opcionesLocal={lotes.opcionesLocal}
         opcionesMaterial={lotes.opcionesMaterial}
       />
 

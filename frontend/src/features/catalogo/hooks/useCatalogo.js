@@ -1,24 +1,28 @@
 /**
- * useCatalogo.js — Catálogo maestro en modo solo lectura (Fase 1).
+ * useCatalogo.js — Estado y CRUD del catálogo maestro (RF-10).
  *
- * La pestaña *Productos* combina `GET /catalog/productos/` con
- * `GET /catalog/variantes/` para mostrar el desglose por `VarianteProducto`
- * (`sku`, `talla`, `color`, `codigo_barras`). El producto padre NO tiene
- * `precio`, `valor_stock` ni `unidad_medida`.
+ * Carga todas las entidades del catálogo (productos con sus variantes,
+ * materiales, servicios y catálogos de apoyo) y expone las acciones de alta,
+ * edición y baja lógica para `admin` / `gerente`.
  *
- * La pestaña *Materia prima* consume `GET /catalog/materiales/`
- * (`codigo`, `nombre`, `categoria_nombre`, `unidad_codigo`, `es_continuo`,
- * `stock_minimo_global`). `Material` no tiene `color`.
- *
- * `/api/v1/catalog/` es 100% lectura: este hook no expone ninguna acción de
- * escritura. El CRUD real (RF-10) llega en la Fase 2.
+ * El backend aplica la autoridad real: la lectura está abierta a todos los
+ * roles y la escritura responde `403` para `operario` y `vendedor`.
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAviso } from "../../../hooks/useAviso";
+import { manejarErrorHttp } from "../../../services/errores";
 import {
+  actualizarRecurso,
+  crearRecurso,
+  eliminarRecurso,
+  listarCategorias,
   listarMateriales,
   listarProductos,
+  listarServicios,
+  listarSubcategorias,
+  listarTallas,
+  listarUnidadesMedida,
   listarVariantes,
 } from "../api/catalogoService";
 
@@ -45,34 +49,27 @@ async function cargarTodasLasPaginas(listar, filtros = {}) {
   return resultados;
 }
 
-/**
- * Nombre de categoría de un producto. El serializer expone
- * `subcategoria_nombre` (plano); se conservan respaldos por si llegara una
- * relación anidada.
- */
-function categoriaDeProducto(producto) {
-  if (producto?.subcategoria_nombre) return producto.subcategoria_nombre;
+/* ───────────────────────── Normalizadores ───────────────────────── */
 
-  const subcategoria = producto?.subcategoria;
-  if (subcategoria && typeof subcategoria === "object") {
-    const categoria = subcategoria.categoria;
-    if (categoria && typeof categoria === "object") {
-      return categoria.nombre ?? "—";
-    }
-    if (typeof categoria === "string" && categoria) return categoria;
-    return subcategoria.nombre ?? "—";
-  }
-
-  return "—";
+/** Id de una relación que puede venir como objeto o como id plano. */
+function idRelacion(valor, respaldo = null) {
+  if (valor && typeof valor === "object") return valor.id ?? respaldo;
+  return valor ?? respaldo;
 }
 
-/** Nombre de categoría de un material (campo plano o relación anidada). */
-function categoriaDeMaterial(material) {
-  if (material?.categoria_nombre) return material.categoria_nombre;
+/** Nombre de categoría raíz de un producto. */
+function categoriaDeProducto(producto) {
+  return producto?.categoria_nombre ?? "—";
+}
 
-  const categoria = material?.categoria;
-  if (categoria && typeof categoria === "object") return categoria.nombre ?? "—";
-  return "—";
+/** Nombre de subcategoría de un producto. */
+function subcategoriaDeProducto(producto) {
+  return producto?.subcategoria_nombre ?? "—";
+}
+
+/** Nombre de categoría de un material. */
+function categoriaDeMaterial(material) {
+  return material?.categoria_nombre ?? "—";
 }
 
 /** Etiqueta legible de una unidad de medida (`codigo - nombre` o texto). */
@@ -98,18 +95,13 @@ function etiquetaTalla(talla) {
   return "—";
 }
 
-/** Id del producto al que pertenece una variante. */
-function idProductoDeVariante(variante) {
-  const producto = variante?.producto;
-  if (producto && typeof producto === "object") return producto.id;
-  return producto ?? variante?.producto_id ?? null;
-}
-
-/** Normaliza una variante para la tabla de productos. */
+/** Normaliza una variante para la tabla y el formulario de edición. */
 function normalizarVariante(variante) {
   return {
     id: variante.id,
+    producto_id: idRelacion(variante.producto, variante.producto_id),
     sku: variante.sku ?? "—",
+    talla_id: idRelacion(variante.talla, variante.talla_id),
     talla: variante.talla_codigo ?? etiquetaTalla(variante.talla),
     color: variante.color ?? "",
     codigo_barras: variante.codigo_barras ?? "",
@@ -124,6 +116,8 @@ function normalizarProducto(producto, variantes) {
     nombre: producto.nombre ?? "—",
     descripcion: producto.descripcion ?? "",
     tipo: producto.tipo ?? "TERMINADO",
+    subcategoria_id: idRelacion(producto.subcategoria, producto.subcategoria_id),
+    subcategoria: subcategoriaDeProducto(producto),
     categoria: categoriaDeProducto(producto),
     variantes,
   };
@@ -135,14 +129,35 @@ function normalizarMaterial(material) {
     id: material.id,
     codigo: material.codigo ?? "—",
     nombre: material.nombre ?? "—",
+    categoria_id: idRelacion(material.categoria, material.categoria_id),
     categoria: categoriaDeMaterial(material),
-    unidad_medida: material.unidad_codigo ?? etiquetaUnidad(material.unidad_medida),
+    unidad_medida_id: idRelacion(
+      material.unidad_medida,
+      material.unidad_medida_id
+    ),
+    unidad_medida:
+      material.unidad_codigo ?? etiquetaUnidad(material.unidad_medida),
     es_continuo: Boolean(material.es_continuo),
     stock_minimo_global:
       material.stock_minimo_global === null ||
       material.stock_minimo_global === undefined
         ? ""
         : String(material.stock_minimo_global),
+  };
+}
+
+/** Normaliza un servicio para tabla y edición. */
+function normalizarServicio(servicio) {
+  return {
+    id: servicio.id,
+    nombre: servicio.nombre ?? "—",
+    descripcion: servicio.descripcion ?? "",
+    unidad_medida_id: idRelacion(
+      servicio.unidad_medida,
+      servicio.unidad_medida_id
+    ),
+    unidad_medida:
+      servicio.unidad_codigo ?? etiquetaUnidad(servicio.unidad_medida),
   };
 }
 
@@ -153,6 +168,7 @@ function textoProducto(producto) {
     producto.nombre,
     producto.descripcion,
     producto.categoria,
+    producto.subcategoria,
     ...producto.variantes.flatMap((variante) => [
       variante.sku,
       variante.talla,
@@ -178,19 +194,37 @@ function textoMaterial(material) {
     .toLowerCase();
 }
 
+/** Texto plano para la búsqueda de servicios y atributos. */
+function textoSimple(item, campos = []) {
+  return campos
+    .map((campo) => item?.[campo])
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+}
+
+/* ────────────────────────────── Hook ────────────────────────────── */
+
 export function useCatalogo() {
   const mostrarAviso = useAviso((s) => s.mostrar);
 
   const [productos, setProductos] = useState([]);
   const [materiales, setMateriales] = useState([]);
+  const [servicios, setServicios] = useState([]);
+  const [categorias, setCategorias] = useState([]);
+  const [subcategorias, setSubcategorias] = useState([]);
+  const [unidades, setUnidades] = useState([]);
+  const [tallas, setTallas] = useState([]);
+
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
 
-  const [pestana, setPestana] = useState("PRODUCTO"); // "PRODUCTO" | "MATERIAL"
+  const [pestana, setPestana] = useState("PRODUCTO");
   const [busqueda, setBusqueda] = useState("");
   const [categoria, setCategoria] = useState("");
   const [color, setColor] = useState("");
   const [pagina, setPagina] = useState(1);
+  const [accion, setAccion] = useState(null);
 
   const cargar = useCallback(async () => {
     await Promise.resolve();
@@ -198,15 +232,29 @@ export function useCatalogo() {
     setError(null);
 
     try {
-      const [productosApi, variantesApi, materialesApi] = await Promise.all([
+      const [
+        productosApi,
+        variantesApi,
+        materialesApi,
+        serviciosApi,
+        categoriasApi,
+        subcategoriasApi,
+        unidadesApi,
+        tallasApi,
+      ] = await Promise.all([
         cargarTodasLasPaginas(listarProductos),
         cargarTodasLasPaginas(listarVariantes),
         cargarTodasLasPaginas(listarMateriales),
+        cargarTodasLasPaginas(listarServicios),
+        cargarTodasLasPaginas(listarCategorias),
+        cargarTodasLasPaginas(listarSubcategorias),
+        cargarTodasLasPaginas(listarUnidadesMedida),
+        cargarTodasLasPaginas(listarTallas),
       ]);
 
       const variantesPorProducto = new Map();
       variantesApi.forEach((variante) => {
-        const idProducto = idProductoDeVariante(variante);
+        const idProducto = idRelacion(variante.producto, variante.producto_id);
         if (idProducto == null) return;
 
         const clave = String(idProducto);
@@ -225,8 +273,14 @@ export function useCatalogo() {
         )
       );
       setMateriales(materialesApi.map(normalizarMaterial));
+      setServicios(serviciosApi.map(normalizarServicio));
+      setCategorias(categoriasApi);
+      setSubcategorias(subcategoriasApi);
+      setUnidades(unidadesApi);
+      setTallas(tallasApi);
     } catch (err) {
-      const mensaje = err?.detalle || err?.message || "No se pudo cargar el catálogo.";
+      const mensaje =
+        err?.detalle || err?.message || "No se pudo cargar el catálogo.";
       setError(mensaje);
       mostrarAviso(mensaje, { tono: "peligro" });
     } finally {
@@ -238,6 +292,8 @@ export function useCatalogo() {
     // oxlint-disable-next-line react/set-state-in-effect -- carga inicial desde la API
     cargar();
   }, [cargar]);
+
+  /* ── Filtros en memoria ─────────────────────────────────────── */
 
   const itemsProductos = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
@@ -265,9 +321,53 @@ export function useCatalogo() {
     });
   }, [materiales, busqueda, categoria]);
 
-  const categorias = useMemo(() => {
-    const base = pestana === "PRODUCTO" ? productos : materiales;
-    return [...new Set(base.map((item) => item.categoria).filter(Boolean))].sort(
+  const itemsServicios = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    return servicios.filter(
+      (servicio) =>
+        !q || textoSimple(servicio, ["nombre", "descripcion"]).includes(q)
+    );
+  }, [servicios, busqueda]);
+
+  const itemsCategorias = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    return categorias.filter(
+      (item) => !q || textoSimple(item, ["nombre", "tipo"]).includes(q)
+    );
+  }, [categorias, busqueda]);
+
+  const itemsSubcategorias = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    return subcategorias.filter(
+      (item) =>
+        !q ||
+        textoSimple(item, ["nombre", "categoria_nombre"]).includes(q)
+    );
+  }, [subcategorias, busqueda]);
+
+  const itemsUnidades = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    return unidades.filter(
+      (item) => !q || textoSimple(item, ["codigo", "nombre"]).includes(q)
+    );
+  }, [unidades, busqueda]);
+
+  const itemsTallas = useMemo(() => {
+    const q = busqueda.trim().toLowerCase();
+    return tallas.filter(
+      (item) => !q || textoSimple(item, ["codigo", "nombre"]).includes(q)
+    );
+  }, [tallas, busqueda]);
+
+  const opcionesCategoria = useMemo(() => {
+    const base =
+      pestana === "PRODUCTO"
+        ? productos.map((producto) => producto.categoria)
+        : pestana === "MATERIAL"
+          ? materiales.map((material) => material.categoria)
+          : [];
+
+    return [...new Set(base.filter((nombre) => nombre && nombre !== "—"))].sort(
       (a, b) => a.localeCompare(b, "es")
     );
   }, [pestana, productos, materiales]);
@@ -285,6 +385,61 @@ export function useCatalogo() {
       .sort((a, b) => a.localeCompare(b, "es"));
   }, [pestana, productos]);
 
+  const opcionesUnidad = useMemo(
+    () =>
+      unidades.map((unidad) => ({
+        valor: unidad.id,
+        etiqueta: etiquetaUnidad(unidad),
+      })),
+    [unidades]
+  );
+
+  const opcionesTalla = useMemo(
+    () =>
+      tallas.map((talla) => ({
+        valor: talla.id,
+        etiqueta: `${talla.codigo} - ${talla.nombre}`,
+      })),
+    [tallas]
+  );
+
+  const opcionesProducto = useMemo(
+    () =>
+      productos.map((producto) => ({
+        valor: producto.id,
+        etiqueta: `${producto.codigo} - ${producto.nombre}`,
+      })),
+    [productos]
+  );
+
+  const opcionesCategoriaMaterial = useMemo(
+    () =>
+      categorias
+        .filter((item) => item.tipo === "MATERIAL")
+        .map((item) => ({ valor: item.id, etiqueta: item.nombre })),
+    [categorias]
+  );
+
+  const opcionesSubcategoria = useMemo(
+    () =>
+      subcategorias.map((item) => ({
+        valor: item.id,
+        etiqueta: `${item.categoria_nombre ?? "Sin categoría"} · ${item.nombre}`,
+      })),
+    [subcategorias]
+  );
+
+  const opcionesCategoriaPadre = useMemo(
+    () =>
+      categorias.map((item) => ({
+        valor: item.id,
+        etiqueta: `${item.nombre} (${item.tipo})`,
+      })),
+    [categorias]
+  );
+
+  /* ── Navegación y filtros ────────────────────────────────────── */
+
   function cambiarPestana(nueva) {
     if (nueva === pestana) return;
     setPestana(nueva);
@@ -301,6 +456,72 @@ export function useCatalogo() {
     };
   }
 
+  /* ── Acciones de escritura ───────────────────────────────────── */
+
+  const abrirCrear = useCallback((entidad, extra = {}) => {
+    setAccion({ modo: "crear", entidad, item: null, ...extra });
+  }, []);
+
+  const abrirEditar = useCallback((entidad, item) => {
+    setAccion({ modo: "editar", entidad, item });
+  }, []);
+
+  const abrirEliminar = useCallback((entidad, item) => {
+    setAccion({ modo: "eliminar", entidad, item });
+  }, []);
+
+  const cerrarAccion = useCallback(() => setAccion(null), []);
+
+  /** Guarda (crea o actualiza) la entidad de la acción actual. */
+  const guardar = useCallback(
+    async (entidad, datos) => {
+      const item = accion?.item;
+
+      try {
+        if (item?.id) {
+          await actualizarRecurso(entidad, item.id, datos);
+        } else {
+          await crearRecurso(entidad, datos);
+        }
+
+        mostrarAviso(
+          item?.id ? "Registro actualizado." : "Registro creado.",
+          { tono: "exito" }
+        );
+        cerrarAccion();
+        await cargar();
+        return { ok: true };
+      } catch (err) {
+        const normalizado = manejarErrorHttp(err);
+        return {
+          ok: false,
+          mensaje: normalizado.detalle || normalizado.message,
+        };
+      }
+    },
+    [accion, mostrarAviso, cerrarAccion, cargar]
+  );
+
+  /** Confirma la baja lógica de la entidad de la acción actual. */
+  const confirmarEliminar = useCallback(async () => {
+    const { entidad, item } = accion ?? {};
+    if (!item?.id) return { ok: false, mensaje: "Registro no válido." };
+
+    try {
+      await eliminarRecurso(entidad, item.id);
+      mostrarAviso("Registro eliminado.", { tono: "exito" });
+      cerrarAccion();
+      await cargar();
+      return { ok: true };
+    } catch (err) {
+      const normalizado = manejarErrorHttp(err);
+      return {
+        ok: false,
+        mensaje: normalizado.detalle || normalizado.message,
+      };
+    }
+  }, [accion, mostrarAviso, cerrarAccion, cargar]);
+
   return {
     /* datos */
     cargando,
@@ -308,8 +529,18 @@ export function useCatalogo() {
     recargar: cargar,
     cantidadProductos: productos.length,
     cantidadMateriales: materiales.length,
+    cantidadServicios: servicios.length,
+    cantidadCategorias: categorias.length,
+    cantidadSubcategorias: subcategorias.length,
+    cantidadUnidades: unidades.length,
+    cantidadTallas: tallas.length,
     itemsProductos,
     itemsMateriales,
+    itemsServicios,
+    itemsCategorias,
+    itemsSubcategorias,
+    itemsUnidades,
+    itemsTallas,
     /* pestaña */
     pestana,
     cambiarPestana,
@@ -320,11 +551,26 @@ export function useCatalogo() {
     setCategoria: cambiarFiltro(setCategoria),
     color,
     setColor: cambiarFiltro(setColor),
-    categorias,
+    opcionesCategoria,
     colores,
+    /* opciones de formularios */
+    opcionesUnidad,
+    opcionesTalla,
+    opcionesProducto,
+    opcionesCategoriaMaterial,
+    opcionesSubcategoria,
+    opcionesCategoriaPadre,
     /* paginación */
     pagina,
     setPagina,
     porPagina: POR_PAGINA_CATALOGO,
+    /* acciones */
+    accion,
+    abrirCrear,
+    abrirEditar,
+    abrirEliminar,
+    cerrarAccion,
+    guardar,
+    confirmarEliminar,
   };
 }

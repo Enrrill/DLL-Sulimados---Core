@@ -9,7 +9,7 @@
 import { useState } from "react";
 import { Button } from "../../../components/Button";
 import { TextField } from "../../../components/TextField";
-import { Modal } from "./Modal";
+import { Modal } from "../../../components/Modal";
 import { etiquetaLote } from "../utils/lotes";
 
 const ID_FORMULARIO = "form-consumo-lote";

@@ -6,6 +6,7 @@
 
 import { CabeceraPagina } from "../../../app/layout/AppShell";
 import { Button } from "../../../components/Button";
+import { useAuth } from "../../../hooks/useAuth";
 import { usePermisos } from "../../../hooks/usePermisos";
 import { NavegacionInventario } from "../components/NavegacionInventario";
 import { SinPermiso } from "../../../components/SinPermiso";
@@ -13,16 +14,18 @@ import { TablaConsolidado } from "../components/TablaConsolidado";
 import { useStockConsolidado } from "../hooks/useStockConsolidado";
 
 export function StockConsolidadoPage() {
-  const { puede, ACCIONES } = usePermisos();
+  const usuario = useAuth((s) => s.usuario);
+  const { puede, ACCIONES, esAdmin } = usePermisos();
+  const esGlobal = Boolean(usuario?.es_global) || esAdmin;
 
-  if (!puede(ACCIONES.VER_CONSOLIDADO)) {
+  if (!puede(ACCIONES.VER_CONSOLIDADO) || !esGlobal) {
     return (
       <>
         <CabeceraPagina titulo="Inventario · Stock consolidado" />
         <NavegacionInventario />
         <SinPermiso
           mensaje="No tiene permisos para esta operación"
-          detalle="El stock consolidado está reservado a los roles admin y gerente."
+          detalle="El stock consolidado está reservado a usuarios con alcance global."
         />
       </>
     );

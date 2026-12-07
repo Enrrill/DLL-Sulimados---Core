@@ -23,7 +23,7 @@ import {
   lineasActivas,
   unidadLinea,
 } from "../utils/guias";
-import { Modal } from "./Modal";
+import { Modal } from "../../../components/Modal";
 
 function esCantidadNoNegativa(valor) {
   const texto = String(valor ?? "").trim();

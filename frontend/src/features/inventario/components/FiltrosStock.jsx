@@ -1,30 +1,18 @@
 /**
- * FiltrosStock.jsx — Búsqueda y local para el stock por sucursal.
+ * FiltrosStock.jsx — Búsqueda del stock por sucursal.
  *
- * `local` y `search` se envían a `GET /inventory/stocks/`. Los usuarios que
- * no son globales ven únicamente su local (el backend acota el queryset).
+ * El local activo se elige en la barra superior global (`TopBar`); aquí solo
+ * se filtra por texto. La búsqueda se envía a `GET /inventory/stocks/`.
  */
 
 import { useId } from "react";
 
-const claseSelect =
-  "h-9 min-w-[180px] rounded-campo border border-borde-fuerte bg-superficie px-3 text-sm text-texto " +
-  "transition-[border-color,box-shadow] duration-120 focus:outline-none " +
-  "focus:border-marca-foco focus:ring-1 focus:ring-marca-foco cursor-pointer";
-
 const claseEtiqueta = "text-xs font-medium leading-none text-texto-secundario";
 
-export function FiltrosStock({
-  filtros,
-  setFiltro,
-  limpiarFiltros,
-  opcionesLocal = [],
-  permitirTodos = true,
-}) {
+export function FiltrosStock({ filtros, setFiltro, limpiarFiltros }) {
   const idBase = useId();
   const idBusqueda = `${idBase}-busqueda`;
-  const idLocal = `${idBase}-local`;
-  const hayFiltros = Boolean(filtros.search) || Boolean(filtros.local);
+  const hayFiltros = Boolean(filtros.search);
 
   return (
     <div className="mb-4 flex flex-wrap items-end gap-3 rounded-tarjeta border border-borde bg-superficie px-5 py-4 shadow-tarjeta">
@@ -40,25 +28,6 @@ export function FiltrosStock({
           placeholder="Código o nombre del ítem"
           className="h-9 rounded-campo border border-borde-fuerte bg-superficie px-3 text-sm text-texto outline-none transition-[border-color,box-shadow] duration-120 placeholder:text-borde-fuerte focus:border-marca-foco focus:ring-1 focus:ring-marca-foco"
         />
-      </div>
-
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={idLocal} className={claseEtiqueta}>
-          Local
-        </label>
-        <select
-          id={idLocal}
-          value={filtros.local}
-          onChange={(e) => setFiltro("local")(e.target.value)}
-          className={claseSelect}
-        >
-          {permitirTodos && <option value="">Todos</option>}
-          {opcionesLocal.map((local) => (
-            <option key={local.valor} value={local.valor}>
-              {local.etiqueta}
-            </option>
-          ))}
-        </select>
       </div>
 
       {hayFiltros && (

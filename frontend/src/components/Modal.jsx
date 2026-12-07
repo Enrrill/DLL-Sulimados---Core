@@ -18,7 +18,7 @@
  */
 
 import { useEffect, useId, useRef } from "react";
-import { Icono } from "../../../components/Icono";
+import { Icono } from "./Icono";
 
 const ANCHOS = {
   sm: "max-w-sm",

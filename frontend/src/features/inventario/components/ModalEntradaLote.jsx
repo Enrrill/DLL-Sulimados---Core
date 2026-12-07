@@ -8,8 +8,8 @@
 import { useState } from "react";
 import { Button } from "../../../components/Button";
 import { TextField } from "../../../components/TextField";
-import { CampoSelect } from "./CampoSelect";
-import { Modal } from "./Modal";
+import { CampoSelect } from "../../../components/CampoSelect";
+import { Modal } from "../../../components/Modal";
 import { ORIGENES_LOTE_OPCIONES, etiquetaLote } from "../utils/lotes";
 
 const ID_FORMULARIO = "form-entrada-lote";

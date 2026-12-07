@@ -33,9 +33,9 @@ import {
   hexDeColor,
   UNIDADES_MEDIDA,
 } from "../utils/catalogos";
-import { CampoOpciones } from "./CampoOpciones";
-import { CampoSelect } from "./CampoSelect";
-import { Modal } from "./Modal";
+import { CampoOpciones } from "../../../components/CampoOpciones";
+import { CampoSelect } from "../../../components/CampoSelect";
+import { Modal } from "../../../components/Modal";
 
 const ID_FORMULARIO = "form-producto";
 

@@ -26,9 +26,9 @@ import { TextField } from "../../../components/TextField";
 import { useAviso } from "../../../hooks/useAviso";
 import { cantidad as formatoCantidad } from "../../../utils/formato";
 import { MOTIVOS_AJUSTE } from "../utils/catalogos";
-import { CampoOpciones } from "./CampoOpciones";
-import { CampoSelect } from "./CampoSelect";
-import { Modal } from "./Modal";
+import { CampoOpciones } from "../../../components/CampoOpciones";
+import { CampoSelect } from "../../../components/CampoSelect";
+import { Modal } from "../../../components/Modal";
 
 const ID_FORMULARIO = "form-ajuste-stock";
 

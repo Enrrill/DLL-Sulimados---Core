@@ -9,7 +9,7 @@ import { CabeceraPagina } from "../../../app/layout/AppShell";
 import { Button } from "../../../components/Button";
 import { usePermisos } from "../../../hooks/usePermisos";
 import { FiltrosNivelesMinimos } from "../components/FiltrosNivelesMinimos";
-import { ModalConfirmacion } from "../components/ModalConfirmacion";
+import { ModalConfirmacion } from "../../../components/ModalConfirmacion";
 import { ModalNivelMinimo } from "../components/ModalNivelMinimo";
 import { NavegacionInventario } from "../components/NavegacionInventario";
 import { TablaNivelesMinimos } from "../components/TablaNivelesMinimos";
@@ -45,7 +45,6 @@ export function NivelesMinimosPage() {
         filtros={niveles.filtros}
         setFiltro={niveles.setFiltro}
         limpiarFiltros={niveles.limpiarFiltros}
-        opcionesLocal={niveles.opcionesLocal}
         opcionesMaterial={niveles.opcionesMaterial}
       />
 

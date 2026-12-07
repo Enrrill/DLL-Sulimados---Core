@@ -55,7 +55,6 @@ function ContenidoValorizacion() {
         filtros={valorizacion.filtros}
         setFiltro={valorizacion.setFiltro}
         limpiarFiltros={valorizacion.limpiarFiltros}
-        opcionesLocal={valorizacion.opcionesLocal}
         opcionesMaterial={valorizacion.opcionesMaterial}
       />
 

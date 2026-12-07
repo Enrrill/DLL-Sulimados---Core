@@ -3,12 +3,10 @@
  *
  * Filtros disponibles:
  *   - Búsqueda por código/nombre/descripción (etiqueta "Buscar" visible).
- *   - Selector de categoría.
- *   - Selector de color (solo pestaña *Productos*; en *Materia prima* se oculta).
- *   - Casilla "Solo sin stock" opcional (desactivada en la vista de catálogo).
+ *   - Selector de categoría (opcional, `mostrarCategoria`).
+ *   - Selector de color (solo pestaña *Productos*).
  *
- * El catálogo es de solo lectura: esta barra únicamente filtra en memoria los
- * datos que ya devolvió la API.
+ * Los filtros se aplican en memoria sobre los datos que ya devolvió la API.
  */
 
 import { useId } from "react";
@@ -32,6 +30,7 @@ export function FiltrosCatalogo({
   setSoloSinStock,
   categorias = [],
   colores = [],
+  mostrarCategoria = true,
   mostrarColor = true,
   mostrarSinStock = false,
   placeholderBusqueda = "Código, nombre o variante",
@@ -84,25 +83,27 @@ export function FiltrosCatalogo({
       </div>
 
       {/* ── Selector Categoría ───────────────────────────────────────── */}
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={idCategoria} className={claseEtiqueta}>
-          Categoría
-        </label>
-        <select
-          id={idCategoria}
-          value={categoria}
-          onChange={(e) => setCategoria(e.target.value)}
-          className={claseSelect}
-          aria-label="Filtrar por categoría"
-        >
-          <option value="">Todas</option>
-          {categorias.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
-      </div>
+      {mostrarCategoria && (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={idCategoria} className={claseEtiqueta}>
+            Categoría
+          </label>
+          <select
+            id={idCategoria}
+            value={categoria}
+            onChange={(e) => setCategoria(e.target.value)}
+            className={claseSelect}
+            aria-label="Filtrar por categoría"
+          >
+            <option value="">Todas</option>
+            {categorias.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       {/* ── Selector Color (solo productos) ─────────────────────────── */}
       {mostrarColor && (

@@ -77,8 +77,6 @@ export function StockPage() {
         filtros={stock.filtros}
         setFiltro={stock.setFiltro}
         limpiarFiltros={stock.limpiarFiltros}
-        opcionesLocal={stock.opcionesLocal}
-        permitirTodos={stock.esGlobal}
       />
 
       <TablaStock

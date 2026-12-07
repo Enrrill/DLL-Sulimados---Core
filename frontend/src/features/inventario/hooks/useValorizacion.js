@@ -8,25 +8,20 @@
  * Solo `admin` / `gerente` (la pantalla bloquea el acceso directo).
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useLocalActivo } from "../../../hooks/useLocalActivo";
 import { manejarErrorHttp } from "../../../services/errores";
-import {
-  agregarLocal,
-  extraerLocalesDeRegistros,
-  opcionesLocales,
-  ordenarLocales,
-} from "../../../services/locales";
 import { paginaVacia } from "../../../utils/paginacion";
 import { listarValorizacion } from "../api/inventarioService";
 import { useCatalogosInventario } from "./useCatalogosInventario";
 
 const FILTROS_INICIALES = Object.freeze({
-  local: "",
   material: "",
 });
 
 export function useValorizacion() {
-  const { locales, opcionesMaterial } = useCatalogosInventario();
+  const localActivo = useLocalActivo((s) => s.localId);
+  const { opcionesMaterial } = useCatalogosInventario();
 
   const [filas, setFilas] = useState([]);
   const [paginaInfo, setPaginaInfo] = useState(() => paginaVacia());
@@ -47,7 +42,7 @@ export function useValorizacion() {
     try {
       const info = await listarValorizacion({
         page: pagina,
-        local: filtros.local,
+        local: localActivo ?? "",
         material: filtros.material,
       });
 
@@ -74,18 +69,18 @@ export function useValorizacion() {
     } finally {
       setCargando(false);
     }
-  }, [pagina, filtros]);
+  }, [pagina, filtros, localActivo]);
 
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- listado remoto paginado
     cargar();
   }, [cargar, version]);
 
-  const opcionesLocal = useMemo(() => {
-    const lista = locales.map((local) => ({ ...local }));
-    extraerLocalesDeRegistros(filas).forEach((local) => agregarLocal(lista, local));
-    return opcionesLocales(ordenarLocales(lista));
-  }, [locales, filas]);
+  /* Al cambiar de local se vuelve a la primera página. */
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- reinicio de página al cambiar de contexto
+    setPagina(1);
+  }, [localActivo]);
 
   const cambiarFiltro = useCallback((campo) => {
     return (valor) => {
@@ -110,7 +105,6 @@ export function useValorizacion() {
     cargando,
     error,
     recargar,
-    opcionesLocal,
     opcionesMaterial,
     total,
   };

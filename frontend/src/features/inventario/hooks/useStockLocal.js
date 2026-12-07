@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../../hooks/useAuth";
+import { useLocalActivo } from "../../../hooks/useLocalActivo";
 import { manejarErrorHttp } from "../../../services/errores";
 import {
   agregarLocal,
@@ -22,12 +23,12 @@ import { paginaVacia } from "../../../utils/paginacion";
 import { listarStocks } from "../api/inventarioService";
 
 const FILTROS_INICIALES = Object.freeze({
-  local: "",
   search: "",
 });
 
 export function useStockLocal({ tipoInicial = "producto" } = {}) {
   const usuario = useAuth((s) => s.usuario);
+  const localActivo = useLocalActivo((s) => s.localId);
   const esGlobal = Boolean(usuario?.es_global) || usuario?.rol === "admin";
 
   const [tipo, setTipo] = useState(tipoInicial);
@@ -67,7 +68,7 @@ export function useStockLocal({ tipoInicial = "producto" } = {}) {
       const info = await listarStocks({
         page: pagina,
         tipo,
-        local: filtros.local,
+        local: localActivo ?? "",
         search: filtros.search,
       });
 
@@ -86,12 +87,18 @@ export function useStockLocal({ tipoInicial = "producto" } = {}) {
     } finally {
       setCargando(false);
     }
-  }, [pagina, tipo, filtros]);
+  }, [pagina, tipo, filtros, localActivo]);
 
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- listado remoto
     cargar();
   }, [cargar, version]);
+
+  /* Al cambiar de local se vuelve a la primera página. */
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- reinicio de página al cambiar de contexto
+    setPagina(1);
+  }, [localActivo]);
 
   const opcionesLocal = useMemo(() => {
     const lista = locales.map((local) => ({ ...local }));
@@ -141,6 +148,7 @@ export function useStockLocal({ tipoInicial = "producto" } = {}) {
     limpiarFiltros,
     opcionesLocal,
     esGlobal,
+    localActivo,
     /* paginación */
     pagina,
     setPagina,
