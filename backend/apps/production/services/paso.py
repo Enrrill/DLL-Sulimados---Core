@@ -21,7 +21,14 @@ def listar_pasos(usuario, *, orden_produccion=None, local=None, estado=None):
 
 
 def agregar_paso(
-    orden, *, orden_paso, tipo, local, trabajador=None, descripcion_tarea="", usuario=None
+    orden,
+    *,
+    orden_paso,
+    tipo,
+    local,
+    trabajador=None,
+    descripcion_tarea="",
+    usuario=None,
 ):
     """Agrega un ``PasoProduccion`` a la ruta de una orden abierta.
 

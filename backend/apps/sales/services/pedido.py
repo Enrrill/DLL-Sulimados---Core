@@ -38,7 +38,14 @@ def obtener_pedido(usuario, pedido_id):
 
 
 def crear_pedido(
-    usuario, *, cliente, local, lineas, moneda="USD", vendedor=None, fecha_compromiso=None
+    usuario,
+    *,
+    cliente,
+    local,
+    lineas,
+    moneda="USD",
+    vendedor=None,
+    fecha_compromiso=None,
 ):
     """Crea un ``PedidoVenta`` en estado ``COTIZADO`` con sus ``LineaPedido``.
 

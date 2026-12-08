@@ -34,9 +34,7 @@ def obtener_maquina(usuario, maquina_id):
     raise NotImplementedError("Hito 1 (Pablo): implementar obtener_maquina.")
 
 
-def crear_maquina(
-    usuario, *, codigo, nombre, local, tipo="OTRO", estado="OPERATIVA"
-):
+def crear_maquina(usuario, *, codigo, nombre, local, tipo="OTRO", estado="OPERATIVA"):
     """Crea una máquina asignada a un local operable por el usuario.
 
     Recibe:
