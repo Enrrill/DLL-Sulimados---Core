@@ -144,12 +144,12 @@ backend/apps/production/
 - `backend/apps/sales/`: `permissions.py`, `urls.py`, `services/{__init__,pedido,factura}.py`, `serializers/{__init__,pedido,factura}.py`, `views_pedido.py`, `views_factura.py`, `tests/{__init__,test_modelos,test_pedido,test_factura}.py`
 - `backend/apps/production/` *(Hito 0 y Hito 2)*: `permissions.py`, `urls.py`, `services/__init__.py`, `serializers/__init__.py`, `tests/{__init__,test_modelos}.py`
 
-#### 🧱 Hito 0 — Base compartida y contratos de `sales` y `production` (bloqueante)
-- [ ] Crear los paquetes `services/`, `serializers/` y `tests/` en `backend/apps/sales/` y `backend/apps/production/`.
-- [ ] Migrar `sales/tests.py` → `sales/tests/test_modelos.py` y `production/tests.py` → `production/tests/test_modelos.py` (eliminando los `tests.py` sueltos y validando que la suite siga descubriendo todos los tests).
-- [ ] Implementar `sales/permissions.py` (`PermisoVentas`, `MATRIZ_PERMISOS`, `usuario_tiene_permiso`, `acceso_local_permitido`, `locales_operables`, `TienePermisoVentas`).
-- [ ] Implementar `production/permissions.py` (`PermisoProduccion`, `MATRIZ_PERMISOS`, `usuario_tiene_permiso`, `acceso_local_permitido`, `locales_operables`, `TienePermisoProduccion`).
-- [ ] Definir en `sales/services/__init__.py` y `production/services/__init__.py` (más archivos stub de cada dominio) todas las firmas públicas y docstrings con `NotImplementedError` para que Gaby, Luis y Pablo arranquen el Hito 1.
+#### 🧱 Hito 0 — Base compartida y contratos de `sales` y `production` (bloqueante) — ✅ completado (`8fa5dc0`)
+- [x] Crear los paquetes `services/`, `serializers/` y `tests/` en `backend/apps/sales/` y `backend/apps/production/`.
+- [x] Migrar `sales/tests.py` → `sales/tests/test_modelos.py` y `production/tests.py` → `production/tests/test_modelos.py` (eliminando los `tests.py` sueltos y validando que la suite siga descubriendo todos los tests).
+- [x] Implementar `sales/permissions.py` (`PermisoVentas`, `MATRIZ_PERMISOS`, `usuario_tiene_permiso`, `acceso_local_permitido`, `locales_operables`, `TienePermisoVentas`).
+- [x] Implementar `production/permissions.py` (`PermisoProduccion`, `MATRIZ_PERMISOS`, `usuario_tiene_permiso`, `acceso_local_permitido`, `locales_operables`, `TienePermisoProduccion`).
+- [x] Definir en `sales/services/__init__.py` y `production/services/__init__.py` (más archivos stub de cada dominio) todas las firmas públicas y docstrings con `NotImplementedError` para que Gaby, Luis y Pablo arranquen el Hito 1.
 
 #### 📝 RF-37, RF-38, RF-39, RF-43 — Pedidos de Venta y Máquina de Estados (`services/pedido.py`)
 - [ ] `listar_pedidos(usuario, *, local=None, vista=None, estado=None, cliente=None, search=None)`:
@@ -443,3 +443,4 @@ git push origin <tu_rama>
 - [11 Normas de código y POO](../11-normas-de-codigo-y-poo.md)
 - [14 Convenciones de commits](../14-convenciones-de-commits.md)
 - [15 Normas de pruebas](../15-normas-de-pruebas.md)
+
