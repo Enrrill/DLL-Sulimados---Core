@@ -18,10 +18,15 @@ from rest_framework.response import Response
 
 from backend.apps.core.models import Local
 from backend.apps.sales import services
+from backend.apps.sales.choices import TipoFactura
 from backend.apps.sales.models import Cliente, PedidoVenta
 from backend.apps.sales.permissions import (
     PermisoVentas,
     TienePermisoVentas,
+)
+from backend.apps.sales.serializers.factura import (
+    FacturarPedidoSerializer,
+    FacturaSerializer,
 )
 from backend.apps.sales.serializers.pedido import (
     ActualizarPedidoSerializer,
@@ -41,6 +46,8 @@ _PERMISO_POR_ACCION = {
     "marcar_listo": PermisoVentas.PEDIDO_CREAR,
     "entregar": PermisoVentas.PEDIDO_CREAR,
     "anular": PermisoVentas.PEDIDO_ANULAR,
+    "facturar": PermisoVentas.FACTURA_EMITIR,
+    "nota_entrega": PermisoVentas.PEDIDO_VER,
 }
 
 
@@ -229,3 +236,30 @@ class PedidoViewSet(viewsets.ModelViewSet):
         )
         pedido = _ejecutar_servicio(services.obtener_pedido, request.user, pedido.pk)
         return Response(self.get_serializer(pedido).data)
+
+    @action(detail=True, methods=["post"])
+    def facturar(self, request, pk=None):
+        """Emite la factura del pedido y descuenta stock del local (RF-40)."""
+        pedido = self.get_object()
+        serializer = FacturarPedidoSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        factura = _ejecutar_servicio(
+            services.emitir_factura,
+            pedido,
+            usuario=request.user,
+            tipo=serializer.validated_data.get("tipo", TipoFactura.PROPIA),
+        )
+        factura = _ejecutar_servicio(services.obtener_factura, request.user, factura.pk)
+        return Response(
+            FacturaSerializer(factura).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+    @action(detail=True, methods=["get"], url_path="nota-entrega")
+    def nota_entrega(self, request, pk=None):
+        """Devuelve la estructura de nota de entrega física (RF-41)."""
+        pedido = self.get_object()
+        datos = _ejecutar_servicio(
+            services.datos_nota_entrega, pedido, usuario=request.user
+        )
+        return Response(datos)
