@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { PedidoCard } from "../components/PedidoCard";
 import {
-  TASA_CAMBIO_DEFAULT,
   obtenerPedidosAbiertos,
   actualizarEstadoPedidoApi,
   actualizarEtapaProduccionApi,
@@ -19,7 +18,7 @@ const COLUMNAS_KANBAN = [
 
 const ORDEN_ETAPAS = ["diseno", "impresion", "planchado"];
 
-export function PedidosAbiertosPage({ tasa_cambio = TASA_CAMBIO_DEFAULT }) {
+export function PedidosAbiertosPage() {
   const [pedidos, setPedidos] = useState([]);
   const [pedidoImprimir, setPedidoImprimir] = useState(null);
   const [busqueda, setBusqueda] = useState("");
@@ -139,7 +138,6 @@ export function PedidosAbiertosPage({ tasa_cambio = TASA_CAMBIO_DEFAULT }) {
                     <PedidoCard
                       key={pedido.id}
                       pedido={pedido}
-                      tasa_cambio={tasa_cambio}
                       onCambiarEstado={handleCambiarEstado}
                       onAvanzarEtapa={handleAvanzarEtapa}
                       onImprimir={setPedidoImprimir}

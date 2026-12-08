@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import ModalPedidoForm from "../components/model_pedido_form";
 import DocumentoImprimibleView from "./documento_imprimible_view";
-import { TASA_CAMBIO_DEFAULT } from "../api/pedidosApi";
+
 
 function normalizarFechaInput(fecha) {
   if (!fecha || typeof fecha !== "string") return "";
@@ -176,7 +176,6 @@ export function NuevoPedidoPage() {
             on_close={handleCerrarFormulario}
             on_save={handleGuardarPedido}
             pedido_inicial={pedidoInicialNormalizado}
-            tasa_cambio={TASA_CAMBIO_DEFAULT}
           />
         )}
       </div>

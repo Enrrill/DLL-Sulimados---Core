@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { obtenerVentas, TASA_CAMBIO_DEFAULT } from "../api/pedidosApi";
+import { obtenerVentas } from "../api/pedidosApi";
 import { VentaDetalleModal } from "../components/VentaDetalleModal";
 
 const ESTADOS_VENTA = [
@@ -25,14 +25,32 @@ const BADGES_ESTADO = {
 };
 
 /**
- * Convierte y formatea un monto en USD a bolivares segun la tasa del dia.
+ * Formatea un monto en USD recibido desde la API o devuelve "—" si no llega.
  *
- * @param {number} amountUsd - Monto en dolares.
- * @param {number} exchangeRate - Tasa de cambio vigente.
- * @returns {string} Cadena formateada en bolivares (ej. "1.825,00 Bs.").
+ * @param {number|string|null|undefined} amountUsd - Monto en dolares.
+ * @returns {string} Cadena formateada en dolares (ej. "$50.00") o "—".
  */
-function formatCurrencyBs(amountUsd, exchangeRate) {
-  const value = Number(amountUsd || 0) * Number(exchangeRate || 1);
+function formatUsd(amountUsd) {
+  if (amountUsd === null || amountUsd === undefined || amountUsd === "") {
+    return "—";
+  }
+  const value = Number(amountUsd);
+  if (!Number.isFinite(value)) return "—";
+  return `$${value.toFixed(2)}`;
+}
+
+/**
+ * Formatea un monto en bolivares recibido desde la API o devuelve "—" si no llega.
+ *
+ * @param {number|string|null|undefined} amountBs - Monto en bolivares.
+ * @returns {string} Cadena formateada en bolivares (ej. "1.825,00 Bs.") o "—".
+ */
+function formatBs(amountBs) {
+  if (amountBs === null || amountBs === undefined || amountBs === "") {
+    return "—";
+  }
+  const value = Number(amountBs);
+  if (!Number.isFinite(value)) return "—";
   return `${value.toLocaleString("es-VE", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -56,11 +74,9 @@ function formatDisplayDate(isoDate) {
  * Vista principal del listado de Ventas con buscador, filtros combinados,
  * montos en doble moneda (USD/Bs) y modal de detalle financiero.
  *
- * @param {Object} props - Propiedades del componente.
- * @param {number} [props.tasa_cambio=TASA_CAMBIO_DEFAULT] - Tasa del dia para conversion USD/Bs.
  * @returns {JSX.Element} Interfaz completa del listado de ventas.
  */
-export function VentasListadoPage({ tasa_cambio = TASA_CAMBIO_DEFAULT }) {
+export function VentasListadoPage() {
   const navigate = useNavigate();
   const [ventas, setVentas] = useState([]);
   const [cargando, setCargando] = useState(true);
@@ -291,9 +307,10 @@ export function VentasListadoPage({ tasa_cambio = TASA_CAMBIO_DEFAULT }) {
                     texto: venta.estado,
                     clase: "bg-gray-100 text-gray-700",
                   };
-                  const totalUsd = Number(venta.monto_total_usd || 0);
-                  const adelantoUsd = Number(venta.adelanto_usd || 0);
-                  const saldoUsd = Number(venta.saldo_pendiente_usd || 0);
+                  const tieneSaldo =
+                    venta.saldo_pendiente_usd !== null &&
+                    venta.saldo_pendiente_usd !== undefined &&
+                    Number(venta.saldo_pendiente_usd) > 0;
 
                   return (
                     <tr
@@ -319,32 +336,32 @@ export function VentasListadoPage({ tasa_cambio = TASA_CAMBIO_DEFAULT }) {
 
                       <td className="px-4 py-3.5">
                         <div className="font-bold text-gray-900">
-                          ${totalUsd.toFixed(2)}
+                          {formatUsd(venta.monto_total_usd)}
                         </div>
                         <div className="text-xs text-gray-500">
-                          {formatCurrencyBs(totalUsd, tasa_cambio)}
+                          {formatBs(venta.monto_total_bs)}
                         </div>
                       </td>
 
                       <td className="px-4 py-3.5">
                         <div className="font-bold text-gray-900">
-                          ${adelantoUsd.toFixed(2)}
+                          {formatUsd(venta.adelanto_usd)}
                         </div>
                         <div className="text-xs text-gray-500">
-                          {formatCurrencyBs(adelantoUsd, tasa_cambio)}
+                          {formatBs(venta.adelanto_bs)}
                         </div>
                       </td>
 
                       <td className="px-4 py-3.5">
                         <div
                           className={`font-bold ${
-                            saldoUsd > 0 ? "text-amber-700" : "text-gray-900"
+                            tieneSaldo ? "text-amber-700" : "text-gray-900"
                           }`}
                         >
-                          ${saldoUsd.toFixed(2)}
+                          {formatUsd(venta.saldo_pendiente_usd)}
                         </div>
                         <div className="text-xs text-gray-500">
-                          {formatCurrencyBs(saldoUsd, tasa_cambio)}
+                          {formatBs(venta.saldo_pendiente_bs)}
                         </div>
                       </td>
 
@@ -401,7 +418,6 @@ export function VentasListadoPage({ tasa_cambio = TASA_CAMBIO_DEFAULT }) {
       {/* Modal de detalle financiero y comprobante */}
       <VentaDetalleModal
         venta={ventaSeleccionada}
-        tasa_cambio={tasa_cambio}
         autoImprimir={autoImprimir}
         onClose={() => {
           setVentaSeleccionada(null);

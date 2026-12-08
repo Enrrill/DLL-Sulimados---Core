@@ -7,11 +7,11 @@ import { useAviso } from "../../hooks/useAviso";
 import { cerrarSesion } from "../../services/auth";
 
 /**
-- Módulos del menú, en el orden de docs/08. Los que todavía no tienen
-- `ruta` muestran el aviso "en desarrollo".
-- `roles`: quiénes lo ven (Usuario.rol), según "Usuarios del sistema" de
-- docs/02. Sin `roles` lo ve todo el mundo. El admin ve todo. Esto solo
-- ordena el menú: los permisos reales los valida el backend.
+ * Módulos del menú, en el orden de docs/08. Los que todavía no tienen
+ * `ruta` muestran el aviso "en desarrollo".
+ * `roles`: quiénes lo ven (Usuario.rol), según "Usuarios del sistema" de
+ * docs/02. Sin `roles` lo ve todo el mundo. El admin ve todo. Esto solo
+ * ordena el menú: los permisos reales los valida el backend.
  */
 const MODULOS = [
   { id: "dashboard", texto: "Dashboard", icono: "inicio", ruta: "/" },

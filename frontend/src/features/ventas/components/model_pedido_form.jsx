@@ -2,30 +2,20 @@ import React, { useState } from 'react';
 import { LineaPedido, PedidoVenta } from '../models/PedidoVentaModel';
 
 /**
- * Formatea un monto en su moneda principal y muestra su equivalente si hay tasa de cambio.
- * @param {number} amount - Monto numerico a formatear.
+ * Formatea un monto recibido desde la API o devuelve "—" mientras no llegue.
+ * @param {number|string|null|undefined} amount - Monto numerico a formatear.
  * @param {'USD'|'BS'} currency - Moneda del pedido.
- * @param {number} exchangeRate - Tasa de cambio del dia (si esta disponible).
  * @returns {string} Texto formateado para visualizacion.
  */
-function formatAmountWithRate(amount, currency, exchangeRate) {
-  const safeAmount = Number.isFinite(Number(amount)) ? Number(amount) : 0;
-  const formattedMain = `${currency} ${safeAmount.toFixed(2)}`;
-  const rate = Number(exchangeRate);
-
-  if (!Number.isFinite(rate) || rate <= 0) {
-    return formattedMain;
+function formatAmount(amount, currency) {
+  if (amount === null || amount === undefined || amount === '') {
+    return '—';
   }
-
-  if (currency === 'USD') {
-    return `${formattedMain} (BS ${(safeAmount * rate).toFixed(2)})`;
+  const parsed = Number(amount);
+  if (!Number.isFinite(parsed)) {
+    return '—';
   }
-
-  if (currency === 'BS') {
-    return `${formattedMain} (USD ${(safeAmount / rate).toFixed(2)})`;
-  }
-
-  return formattedMain;
+  return `${currency} ${parsed.toFixed(2)}`;
 }
 
 /**
@@ -35,15 +25,13 @@ function formatAmountWithRate(amount, currency, exchangeRate) {
  * @param {Function} props.on_close - Funcion para cerrar el modal.
  * @param {Function} props.on_save - Funcion que recibe el payload validado del pedido al guardar.
  * @param {Object|null} [props.pedido_inicial=null] - Datos del pedido existente cuando se edita.
- * @param {number} [props.tasa_cambio=0] - Tasa de cambio vigente si proviene del sistema.
  * @returns {JSX.Element|null} Elemento JSX del modal o null si esta cerrado.
  */
 export default function ModalPedidoForm({
   is_open,
   on_close,
   on_save,
-  pedido_inicial = null,
-  tasa_cambio = 0
+  pedido_inicial = null
 }) {
   const [prev_open, setPrevOpen] = useState(is_open);
   const [prev_inicial, setPrevInicial] = useState(pedido_inicial);
@@ -181,8 +169,8 @@ export default function ModalPedidoForm({
   };
 
   const es_edicion = Boolean(pedido_inicial && (pedido_inicial.id || pedido_inicial.codigo_pedido));
-  const monto_total = pedido_model.calculateTotal();
-  const saldo_pendiente = pedido_model.calculatePendingBalance();
+  const monto_total = pedido_model.monto_total;
+  const saldo_pendiente = pedido_model.saldo_pendiente;
   const line_errors = Array.isArray(errores.lineas_pedido) ? errores.lineas_pedido : [];
 
   return (
@@ -346,7 +334,7 @@ export default function ModalPedidoForm({
 
             {pedido_model.lineas_pedido.map((line, index) => {
               const errLine = line_errors[index] || {};
-              const lineSubtotal = line.calculateSubtotal();
+              const lineSubtotal = line.subtotal;
 
               return (
                 <div
@@ -444,7 +432,7 @@ export default function ModalPedidoForm({
                   <div className="flex flex-col items-end justify-between md:col-span-2">
                     <span className="text-xs font-medium text-slate-500">Subtotal</span>
                     <span className="mt-1 text-sm font-semibold text-slate-900">
-                      {pedido_model.moneda} {lineSubtotal.toFixed(2)}
+                      {formatAmount(lineSubtotal, pedido_model.moneda)}
                     </span>
                     <button
                       type="button"
@@ -524,17 +512,17 @@ export default function ModalPedidoForm({
               )}
             </div>
 
-            <div className="  flex flex-col justify-center space-y-1 text-right text-sm">
+            <div className="flex flex-col justify-center space-y-1 text-right text-sm">
               <div className="text-slate-600">
                 Monto total:{' '}
                 <span className="font-semibold text-slate-900">
-                  {formatAmountWithRate(monto_total, pedido_model.moneda, tasa_cambio)}
+                  {formatAmount(monto_total, pedido_model.moneda)}
                 </span>
               </div>
               <div className="text-slate-600">
                 Saldo pendiente:{' '}
                 <span className="font-bold text-indigo-700">
-                  {formatAmountWithRate(saldo_pendiente, pedido_model.moneda, tasa_cambio)}
+                  {formatAmount(saldo_pendiente, pedido_model.moneda)}
                 </span>
               </div>
             </div>

@@ -2,55 +2,48 @@ import React, { useState } from 'react';
 import { PedidoVenta } from '../models/PedidoVentaModel';
 
 /**
- * Formatea un monto con su moneda principal y agrega referencia si hay tasa de cambio.
- * @param {number} amount - Monto numerico a formatear.
+ * Formatea un monto recibido desde la API o devuelve "—" mientras no llegue.
+ * @param {number|string|null|undefined} amount - Monto numerico a formatear.
  * @param {'USD'|'BS'} currency - Moneda del pedido.
- * @param {number} exchangeRate - Tasa de cambio del dia (si esta disponible).
  * @returns {string} Cadena formateada para visualizacion e impresion.
  */
-function formatDocumentoMonto(amount, currency, exchangeRate) {
-  const safeAmount = Number.isFinite(Number(amount)) ? Number(amount) : 0;
-  const baseText = `${currency} ${safeAmount.toFixed(2)}`;
-  const rate = Number(exchangeRate);
-
-  if (!Number.isFinite(rate) || rate <= 0) {
-    return baseText;
+function formatDocumentoMonto(amount, currency) {
+  if (amount === null || amount === undefined || amount === '') {
+    return '—';
   }
-
-  if (currency === 'USD') {
-    return `${baseText} (BS ${(safeAmount * rate).toFixed(2)})`;
+  const parsed = Number(amount);
+  if (!Number.isFinite(parsed)) {
+    return '—';
   }
-
-  if (currency === 'BS') {
-    return `${baseText} (USD ${(safeAmount / rate).toFixed(2)})`;
-  }
-
-  return baseText;
+  return `${currency} ${parsed.toFixed(2)}`;
 }
 
 /**
  * Vista imprimible para Factura propia y Hoja de produccion / Nota de entrega.
  * @param {Object} props - Propiedades del componente.
  * @param {Object|null} [props.pedido_data=null] - Datos del pedido a renderizar.
+ * @param {Object|null} [props.pedido=null] - Alias opcional de pedido_data.
  * @param {'factura'|'produccion'} [props.tipo_documento_inicial='factura'] - Tipo de documento inicial.
- * @param {number} [props.tasa_cambio=0] - Tasa de cambio vigente si esta disponible.
  * @param {Function} [props.on_cerrar] - Callback opcional para cerrar o regresar de la vista.
+ * @param {Function} [props.onClose] - Alias opcional de on_cerrar.
  * @returns {JSX.Element} Componente imprimible formateado con estilos print.
  */
 export default function DocumentoImprimibleView({
   pedido_data = null,
+  pedido = null,
   tipo_documento_inicial = 'factura',
-  tasa_cambio = 0,
-  on_cerrar
+  on_cerrar,
+  onClose
 }) {
   const [tipo_documento, setTipoDocumento] = useState(
     tipo_documento_inicial === 'produccion' ? 'produccion' : 'factura'
   );
 
-  const pedido_model = new PedidoVenta(pedido_data || {});
-  const monto_total = pedido_model.calculateTotal();
-  const saldo_pendiente = pedido_model.calculatePendingBalance();
+  const pedido_model = new PedidoVenta(pedido_data || pedido || {});
+  const monto_total = pedido_model.monto_total;
+  const saldo_pendiente = pedido_model.saldo_pendiente;
   const es_factura = tipo_documento === 'factura';
+  const cerrarCallback = on_cerrar || onClose;
 
   /**
    * Abre el dialogo de impresion del navegador aplicando las reglas print.
@@ -96,10 +89,10 @@ export default function DocumentoImprimibleView({
           >
             Imprimir
           </button>
-          {typeof on_cerrar === 'function' && (
+          {typeof cerrarCallback === 'function' && (
             <button
               type="button"
-              onClick={on_cerrar}
+              onClick={cerrarCallback}
               className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               Volver
@@ -186,14 +179,10 @@ export default function DocumentoImprimibleView({
                 {es_factura && (
                   <>
                     <td className="p-2.5 text-right text-slate-700">
-                      {formatDocumentoMonto(linea.precio_unitario, pedido_model.moneda, tasa_cambio)}
+                      {formatDocumentoMonto(linea.precio_unitario, pedido_model.moneda)}
                     </td>
                     <td className="p-2.5 text-right font-semibold text-slate-900">
-                      {formatDocumentoMonto(
-                        linea.calculateSubtotal(),
-                        pedido_model.moneda,
-                        tasa_cambio
-                      )}
+                      {formatDocumentoMonto(linea.subtotal, pedido_model.moneda)}
                     </td>
                   </>
                 )}
@@ -223,19 +212,19 @@ export default function DocumentoImprimibleView({
             <div className="flex justify-between gap-4">
               <span className="text-slate-600">Monto total:</span>
               <span className="font-semibold text-slate-900">
-                {formatDocumentoMonto(monto_total, pedido_model.moneda, tasa_cambio)}
+                {formatDocumentoMonto(monto_total, pedido_model.moneda)}
               </span>
             </div>
             <div className="flex justify-between gap-4">
               <span className="text-slate-600">Adelanto ({pedido_model.tipo_cobro}):</span>
               <span className="font-medium text-slate-800">
-                {formatDocumentoMonto(pedido_model.adelanto, pedido_model.moneda, tasa_cambio)}
+                {formatDocumentoMonto(pedido_model.adelanto, pedido_model.moneda)}
               </span>
             </div>
             <div className="flex justify-between gap-4 border-t border-slate-300 pt-1.5">
               <span className="font-medium text-slate-700">Saldo pendiente:</span>
               <span className="font-bold text-indigo-700 print:text-slate-900">
-                {formatDocumentoMonto(saldo_pendiente, pedido_model.moneda, tasa_cambio)}
+                {formatDocumentoMonto(saldo_pendiente, pedido_model.moneda)}
               </span>
             </div>
           </div>
