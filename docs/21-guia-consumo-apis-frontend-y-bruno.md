@@ -35,8 +35,8 @@ Todas las rutas de la API viven bajo el prefijo global `/api/v1/` (definido en `
 | **Catalog** | `/api/v1/catalog/` | Activo (Solo lectura) | Categorías, subcategorías, unidades, tallas, materiales, productos, variantes y servicios |
 | **Inventory** | `/api/v1/inventory/` | Activo | Stocks, movimientos, lotes, guías de transferencia, niveles mínimos, alertas y valorización |
 | **Purchasing** | `/api/v1/purchasing/` | Pendiente (`[]`) | Proveedores y órdenes de compra |
-| **Production** | `/api/v1/production/` | Pendiente (`[]`) | Órdenes de producción y consumo en taller |
-| **Sales** | `/api/v1/sales/` | Pendiente (`[]`) | Clientes, pedidos y ventas |
+| **Production** | `/api/v1/production/` | Activo (Hito 1) | Máquinas y operaciones de máquina; órdenes, pasos y consumos pendientes |
+| **Sales** | `/api/v1/sales/` | Activo (Hito 1) | Pedidos de venta y facturación propia; clientes y cobros pendientes |
 | **Pricing** | `/api/v1/pricing/` | Pendiente (`[]`) | Listas y matrices de precios |
 | **HR** | `/api/v1/hr/` | Activo | Trabajadores y asignaciones multi-local (nómina diferida) |
 | **Documents** | `/api/v1/documents/` | Pendiente (`[]`) | Comprobantes y documentos PDF |
@@ -432,9 +432,102 @@ Gestiona trabajadores y su asignación multi-local (RF-48). La nómina y comisio
 
 ---
 
+### 4.5 Módulo Ventas (`/api/v1/sales/`)
+
+Pedidos de venta con máquina de estados (RF-37 a RF-39, RF-43) y facturación propia con descuento de stock (RF-40, RF-41). Clientes (RF-36) y cobros (RF-42) todavía no están montados: sus rutas aparecerán en esta misma sección cuando llegue a `develop` la rama de Luis.
+
+- **Roles:** `admin` y `gerente` operan todo; `vendedor` consulta/crea pedidos y emite facturas; `operario` solo consulta pedidos.
+- **Alcance multi-local:** el queryset se filtra por `locales_operables(usuario)`. Enviar `?local=` fuera de alcance responde `403`.
+- **Sin `PUT` ni `DELETE`:** los pedidos se editan con `PATCH` y se anulan con `POST .../anular/`.
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| `GET` | `/api/v1/sales/pedidos/` | Lista paginada. Filtros: `local`, `vista` (`abiertos` = `COTIZADO`/`CONFIRMADO`/`EN_PRODUCCION`/`LISTO`, `ventas` = `ENTREGADO`/`FACTURADO`), `estado`, `cliente`, `search` (código). |
+| `POST` | `/api/v1/sales/pedidos/` | Crea un pedido en `COTIZADO` con sus líneas (RF-37). |
+| `GET` / `PATCH` | `/api/v1/sales/pedidos/{id}/` | Detalle con líneas, cobros y facturas, y edición parcial (RF-37, RF-39). |
+| `POST` | `/api/v1/sales/pedidos/{id}/confirmar/` | `COTIZADO → CONFIRMADO`; bloquea el precio de las líneas. |
+| `POST` | `/api/v1/sales/pedidos/{id}/enviar-produccion/` | `CONFIRMADO → EN_PRODUCCION`. |
+| `POST` | `/api/v1/sales/pedidos/{id}/marcar-listo/` | `EN_PRODUCCION → LISTO`; también lo dispara el cierre de una orden de producción. |
+| `POST` | `/api/v1/sales/pedidos/{id}/entregar/` | `LISTO → ENTREGADO`. |
+| `POST` | `/api/v1/sales/pedidos/{id}/anular/` | Anula con `{"motivo": "..."}` obligatorio y revierte stock (RF-43). |
+| `POST` | `/api/v1/sales/pedidos/{id}/facturar/` | Emite la factura propia del pedido y descuenta stock (RF-40). |
+| `GET` | `/api/v1/sales/pedidos/{id}/nota-entrega/` | Estructura de la nota de entrega física (RF-41). |
+| `GET` | `/api/v1/sales/facturas/` | Lista paginada. Filtros: `local`, `estado`, `tipo`, `fecha_desde`, `fecha_hasta`, `search` (número). |
+| `GET` | `/api/v1/sales/facturas/{id}/` | Detalle de la factura dentro del alcance del usuario. |
+| `POST` | `/api/v1/sales/facturas/emitir/` | Emisión directa con `{"pedido": 1, "tipo": "PROPIA"}`. |
+| `POST` | `/api/v1/sales/facturas/{id}/anular/` | Anula con `{"motivo": "..."}` y revierte stock (RF-43). |
+
+**Payload de alta de pedido (`POST /api/v1/sales/pedidos/`):**
+```json
+{
+  "cliente": 1,
+  "local": 1,
+  "moneda": "USD",
+  "fecha_compromiso": "2026-12-20",
+  "lineas": [
+    {
+      "tipo_linea": "PRODUCTO",
+      "variante": 3,
+      "cantidad": "2.0000",
+      "precio_unitario": "12.50"
+    }
+  ]
+}
+```
+
+Si se omite `precio_unitario`, el servicio intenta cotizar contra `pricing`. Ese módulo aún no expone `pricing.services`, así que **mientras no esté disponible, envía el precio explícito por línea** para evitar `500`.
+
+**Transiciones válidas del pedido:** `COTIZADO → CONFIRMADO → EN_PRODUCCION → LISTO → ENTREGADO → FACTURADO`; cualquier intento fuera de orden responde `400`.
+
+---
+
+### 4.6 Módulo Producción (`/api/v1/production/`)
+
+Parque de máquinas y registro de operaciones por paso (RF-33). Las órdenes de producción, pasos y consumos (RF-30 a RF-32, RF-34, RF-35) se montarán aquí cuando llegue a `develop` la rama de Gaby.
+
+- **Roles:** `admin` y `gerente` administran máquinas y registran operaciones; `operario` consulta máquinas y registra operaciones; `vendedor` solo consulta.
+- **Alcance multi-local:** `?local=` fuera de alcance responde `403`; los filtros por `paso`, `orden_produccion`, `maquina` u `operador` también se validan contra los locales operables.
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| `GET` | `/api/v1/production/maquinas/` | Lista paginada de máquinas activas. Filtros: `local`, `tipo`, `estado`, `search` (código/nombre). |
+| `POST` | `/api/v1/production/maquinas/` | Registra una máquina en un local operable. |
+| `GET` / `PATCH` / `DELETE` | `/api/v1/production/maquinas/{id}/` | Detalle, edición y baja lógica (`activo=false`). |
+| `PATCH` | `/api/v1/production/maquinas/{id}/estado/` | Cambia el estado operativo con `{"estado": "MANTENIMIENTO"}`. |
+| `GET` | `/api/v1/production/operaciones/` | Historial paginado. Filtros: `paso`, `orden_produccion`, `maquina`, `operador`, `resultado`. |
+| `POST` | `/api/v1/production/operaciones/` | Registra una operación y acumula `horas_operativas` en la máquina. |
+| `GET` | `/api/v1/production/operaciones/{id}/` | Detalle de la operación. |
+
+**Payload de alta de máquina:**
+```json
+{
+  "codigo": "MQ-001",
+  "nombre": "Plancha de calor 40x60",
+  "local": 1,
+  "tipo": "PLANCHA",
+  "estado": "OPERATIVA"
+}
+```
+
+**Payload de alta de operación:**
+```json
+{
+  "paso": 10,
+  "maquina": 1,
+  "operador_trabajador": 4,
+  "duracion_minutos": "45.00",
+  "resultado": "COMPLETADO",
+  "nota": ""
+}
+```
+
+Las operaciones son historial: no se editan ni se borran.
+
+---
+
 ## 5. Módulos Pendientes y Cómo Consumir una API Aún No Prevista
 
-Los módulos `purchasing`, `production`, `sales`, `pricing`, `documents`, `reports` y `audit` ya tienen su prefijo reservado en `backend/config/urls.py`, pero su `urls.py` está actualmente vacío (`urlpatterns = []`).
+Los módulos `purchasing`, `pricing`, `documents`, `reports` y `audit` ya tienen su prefijo reservado en `backend/config/urls.py`, pero su `urls.py` está actualmente vacío (`urlpatterns = []`). En `sales` y `production` ya están montados los viewsets del Hito 1; sus dominios restantes (`clientes`/`cobros` y `órdenes`/`pasos`/`consumos`) están pendientes.
 
 Cuando necesites integrar un endpoint que **todavía no existe** o **aún no está documentado**:
 

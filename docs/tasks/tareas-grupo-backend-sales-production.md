@@ -193,10 +193,11 @@ backend/apps/production/
   - `POST /api/v1/sales/facturas/{id}/anular/`
   - `GET /api/v1/sales/pedidos/{id}/nota-entrega/`
 
-#### 🔌 Hito 2 — Ensamblado final de `sales` y `production`
-- [ ] Registrar en `sales/urls.py` los viewsets de Enrrill (`pedidos`, `facturas`) y Luis (`clientes`, `cobros`).
-- [ ] Registrar en `production/urls.py` los viewsets de Gaby (`ordenes`, `pasos`, `consumos`) y Pablo (`maquinas`, `operaciones`).
-- [ ] Conectar ganchos transversales con `pricing`, `audit` y `documents` según disponibilidad en `develop`, y validar suite completa verde.
+#### 🔌 Hito 2 — Ensamblado final de `sales` y `production` — 🚧 en curso
+- [x] Registrar en `sales/urls.py` los viewsets de Enrrill (`pedidos` y sus acciones, `facturas` con `emitir` y `anular`). Los de Luis (`clientes`, `cobros`) quedan pendientes de que `feature/api-sales-clientes-cobros-luis` publique su Hito 1.
+- [x] Registrar en `production/urls.py` los viewsets de Pablo (`maquinas` con `estado` y baja lógica, `operaciones`). Los de Gaby (`ordenes`, `pasos`, `consumos`) quedan pendientes de que `feature/api-production-ordenes-gaby` publique su Hito 1.
+- [~] Conectar ganchos transversales: `audit` ya se invoca desde `services`; `documents` y `pricing` se activan solos cuando exista `documents.services` / `pricing.services` (hooks desacoplados con *fallback*). Suite completa verde: **403 passed**.
+- [x] Pruebas de ensamblado: `sales/tests/test_urls.py` y `production/tests/test_urls.py` resuelven las rutas montadas.
 
 #### 🌱 Tests (`tests/test_pedido.py`, `tests/test_factura.py`) — ✅ completado
 - [x] Cotización multi-línea (`PRODUCTO`, `PRODUCTO_PERSONALIZADO`, `SERVICIO_PURO`) con mock/adaptador de `pricing` y bloqueo de precio tras confirmar.
