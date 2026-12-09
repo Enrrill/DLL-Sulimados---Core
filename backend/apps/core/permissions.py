@@ -6,6 +6,21 @@ from rest_framework.permissions import SAFE_METHODS, BasePermission
 from backend.apps.core.choices import RolUsuario
 
 
+def es_global(usuario):
+    """Indica si el usuario tiene alcance global en el sistema.
+
+    Un superusuario, la bandera ``es_global`` o el rol administrador
+    habilitan el alcance global. El rol administrador siempre implica
+    alcance global (RF-02).
+    """
+
+    return bool(
+        getattr(usuario, "is_superuser", False)
+        or getattr(usuario, "es_global", False)
+        or getattr(usuario, "rol", None) == RolUsuario.ADMINISTRADOR
+    )
+
+
 class UsuarioActivo(permissions.IsAuthenticated):
     """Permite el acceso solo a usuarios autenticados y activos."""
 
@@ -64,8 +79,4 @@ class AccesoLocal(BasePermission):
         if request.method not in SAFE_METHODS:
             return EsAdministrador().has_permission(request, view)
 
-        return (
-            user.rol == RolUsuario.ADMINISTRADOR
-            or user.es_global
-            or user.local_id == obj.pk
-        )
+        return es_global(user) or user.local_id == obj.pk

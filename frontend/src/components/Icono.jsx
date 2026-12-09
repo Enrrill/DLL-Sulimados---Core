@@ -54,6 +54,25 @@ const TRAZOS = {
     </>
   ),
   auditoria: <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" />,
+  usuarios: (
+    <>
+      <circle cx="9" cy="8" r="3" />
+      <path d="M3 20c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5" />
+      <path d="M16 7.5a3 3 0 010 6M18.5 14.5c2 .8 3.5 2.6 3.5 5" />
+    </>
+  ),
+  locales: (
+    <>
+      <path d="M4 10h16l-1.5-6h-13z" />
+      <path d="M5 10v10h14V10M9 20v-6h6v6" />
+    </>
+  ),
+  perfil: (
+    <>
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M4 20c0-3.8 3.6-6.5 8-6.5s8 2.7 8 6.5" />
+    </>
+  ),
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
   cerrar: <path d="M6 6l12 12M18 6L6 18" />,
   salir: (

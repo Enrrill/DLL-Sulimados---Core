@@ -8,6 +8,7 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Q, QuerySet, Sum
 
 from backend.apps.core.models import Local
+from backend.apps.core.permissions import es_global
 from backend.apps.inventory.models import Stock
 from backend.apps.inventory.permissions import (
     acceso_local_permitido,
@@ -107,10 +108,7 @@ def consolidado_global(usuario):
     Lanza:
         PermissionDenied si el usuario no tiene alcance global.
     """
-    es_global = (
-        getattr(usuario, "is_superuser", False) or usuario.es_global
-    )
-    if not es_global:
+    if not es_global(usuario):
         raise PermissionDenied(
             "El consolidado global requiere alcance global (RF-16)."
         )
