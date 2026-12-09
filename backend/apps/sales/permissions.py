@@ -9,6 +9,7 @@ con ``acceso_local_permitido`` y ``locales_operables``.
 from rest_framework.permissions import BasePermission
 
 from backend.apps.core.choices import RolUsuario
+from backend.apps.core.permissions import es_global
 
 # ============================================================
 # Códigos de permiso del módulo
@@ -105,7 +106,7 @@ def acceso_local_permitido(usuario, local):
         True si el usuario puede ver u operar ese local: superusuario,
         ``es_global``, sin restricción de local o coincidencia exacta.
     """
-    if getattr(usuario, "is_superuser", False) or usuario.es_global:
+    if es_global(usuario):
         return True
     if local is None:
         return True
@@ -121,7 +122,7 @@ def locales_operables(usuario):
     """
     from backend.apps.core.models import Local
 
-    if getattr(usuario, "is_superuser", False) or usuario.es_global:
+    if es_global(usuario):
         return Local.objects.all()
     if usuario.local_id is None:
         return Local.objects.none()

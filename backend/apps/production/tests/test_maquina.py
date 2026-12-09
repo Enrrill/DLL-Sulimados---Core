@@ -80,6 +80,21 @@ class MaquinaServiceTest(MaquinaFixturesMixin, TestCase):
         self.assertEqual(codigos_gerente, {"MQ-001"})
         self.assertEqual(codigos_admin, {"MQ-001", "MQ-002"})
 
+    def test_admin_sin_bandera_global_ve_todos_los_locales(self):
+        """El rol administrador implica alcance global aunque es_global sea False."""
+        admin_no_global = Usuario.objects.create_user(
+            nombre_usuario="admin_no_global_maquinas",
+            correo="admin.no.global.maquinas@dll.test",
+            password="x",
+            rol=RolUsuario.ADMINISTRADOR,
+            es_global=False,
+            local=self.local_l1,
+        )
+
+        codigos = {m.codigo for m in services.listar_maquinas(admin_no_global)}
+
+        self.assertEqual(codigos, {"MQ-001", "MQ-002"})
+
     def test_listar_filtra_por_local_ajeno_deniega(self):
         """Filtrar por un local no operable lanza PermissionDenied."""
         with self.assertRaises(PermissionDenied):
