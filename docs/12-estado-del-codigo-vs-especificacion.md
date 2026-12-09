@@ -44,7 +44,7 @@ La base de datos está culminada y operativa para el arranque de los demás equi
 | Área | Equipo responsable | Pendiente |
 | --- | --- | --- |
 | **Backend (API y Servicios)** | Grupo de Backend | `core` (usuarios, perfil, contraseñas y locales), `catalog`, `inventory` y `hr` (trabajadores y asignaciones) están implementados y cubiertos por pruebas. `sales` (pedidos y facturación) y `production` (máquinas y operaciones) tienen su Hito 1 y ya están expuestos en `/api/v1/sales/` y `/api/v1/production/`; faltan clientes/cobros, órdenes/pasos/consumos y los módulos `purchasing`, `pricing`, `documents`, `reports` y `audit`. |
-| **Frontend (SPA React)** | Grupo de Frontend | Conectar las features de `frontend/src/features/` contra los endpoints reales de la API REST, incluyendo usuarios, perfil, locales y RRHH. |
+| **Frontend (SPA React)** | Grupo de Frontend | Conectar las features de `frontend/src/features/` contra los endpoints reales de la API REST, incluyendo usuarios, perfil, locales y RRHH. El módulo de ventas del repositorio original ya está integrado con sus pantallas y datos de respaldo; falta repuntar `features/ventas/api/pedidosApi.js` de `/api/ventas` a `/api/v1/sales/` y mapear la forma real de los pedidos. |
 | **Pruebas de integración** | Backend / Gestión | Mantener `pytest` completo contra PostgreSQL local; la suite actual pasa con 403 pruebas. |
 
 ## Referencias
