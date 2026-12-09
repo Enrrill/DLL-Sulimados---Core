@@ -1,7 +1,7 @@
 # Registro tecnico: integracion de rama y validacion de autenticacion
 
-**Fecha:** 2026-12-08  
-**Rama:** `feature-jorge`  
+**Fecha:** 2026-12-08
+**Rama:** `feature-jorge`
 **Base integrada:** `origin/develop` (`4c9afe7`)
 
 ## Integracion de la rama
@@ -47,5 +47,18 @@ ejecutar sus aserciones y su resultado funcional queda **sin verificar**; este
 resultado no demuestra que las pruebas pasen ni que fallen por un defecto del
 codigo.
 
-Para completar la validacion se necesita un PostgreSQL local accesible en la
-configuracion esperada por el proyecto y volver a ejecutar el comando anterior.
+## Actualizacion de la validacion
+
+La integracion de esta rama en el PR #17 se valido posteriormente contra
+PostgreSQL local, con la configuracion `backend.config.settings_test`:
+
+```text
+pytest -q                  -> 301 passed
+flake8 backend/ manage.py  -> sin errores
+python manage.py check     -> sin errores
+npm run lint               -> sin errores
+npm run build              -> sin errores
+```
+
+El bloqueo inicial por falta de PostgreSQL quedo resuelto. El registro anterior
+se conserva como contexto historico de la primera integracion.
