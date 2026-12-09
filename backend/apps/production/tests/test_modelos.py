@@ -79,7 +79,9 @@ class ProductionModelTest(TestCase):
     def test_crear_maquina_y_estado(self):
         self.assertTrue(self.maquina.activo)
         self.assertEqual(self.maquina.horas_operativas, Decimal("0"))
-        self.assertEqual(str(self.maquina), f"MQ-001 - Plóter Mimaki ({self.local.codigo})")
+        self.assertEqual(
+            str(self.maquina), f"MQ-001 - Plóter Mimaki ({self.local.codigo})"
+        )
 
     def test_orden_produccion_cierre_costo_constraint(self):
         # Orden terminada sin costo_total ni fecha_cierre debe fallar (RF-35)

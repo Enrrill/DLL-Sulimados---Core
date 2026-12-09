@@ -144,29 +144,29 @@ backend/apps/production/
 - `backend/apps/sales/`: `permissions.py`, `urls.py`, `services/{__init__,pedido,factura}.py`, `serializers/{__init__,pedido,factura}.py`, `views_pedido.py`, `views_factura.py`, `tests/{__init__,test_modelos,test_pedido,test_factura}.py`
 - `backend/apps/production/` *(Hito 0 y Hito 2)*: `permissions.py`, `urls.py`, `services/__init__.py`, `serializers/__init__.py`, `tests/{__init__,test_modelos}.py`
 
-#### 🧱 Hito 0 — Base compartida y contratos de `sales` y `production` (bloqueante)
-- [ ] Crear los paquetes `services/`, `serializers/` y `tests/` en `backend/apps/sales/` y `backend/apps/production/`.
-- [ ] Migrar `sales/tests.py` → `sales/tests/test_modelos.py` y `production/tests.py` → `production/tests/test_modelos.py` (eliminando los `tests.py` sueltos y validando que la suite siga descubriendo todos los tests).
-- [ ] Implementar `sales/permissions.py` (`PermisoVentas`, `MATRIZ_PERMISOS`, `usuario_tiene_permiso`, `acceso_local_permitido`, `locales_operables`, `TienePermisoVentas`).
-- [ ] Implementar `production/permissions.py` (`PermisoProduccion`, `MATRIZ_PERMISOS`, `usuario_tiene_permiso`, `acceso_local_permitido`, `locales_operables`, `TienePermisoProduccion`).
-- [ ] Definir en `sales/services/__init__.py` y `production/services/__init__.py` (más archivos stub de cada dominio) todas las firmas públicas y docstrings con `NotImplementedError` para que Gaby, Luis y Pablo arranquen el Hito 1.
+#### 🧱 Hito 0 — Base compartida y contratos de `sales` y `production` (bloqueante) — ✅ completado (`8fa5dc0`)
+- [x] Crear los paquetes `services/`, `serializers/` y `tests/` en `backend/apps/sales/` y `backend/apps/production/`.
+- [x] Migrar `sales/tests.py` → `sales/tests/test_modelos.py` y `production/tests.py` → `production/tests/test_modelos.py` (eliminando los `tests.py` sueltos y validando que la suite siga descubriendo todos los tests).
+- [x] Implementar `sales/permissions.py` (`PermisoVentas`, `MATRIZ_PERMISOS`, `usuario_tiene_permiso`, `acceso_local_permitido`, `locales_operables`, `TienePermisoVentas`).
+- [x] Implementar `production/permissions.py` (`PermisoProduccion`, `MATRIZ_PERMISOS`, `usuario_tiene_permiso`, `acceso_local_permitido`, `locales_operables`, `TienePermisoProduccion`).
+- [x] Definir en `sales/services/__init__.py` y `production/services/__init__.py` (más archivos stub de cada dominio) todas las firmas públicas y docstrings con `NotImplementedError` para que Gaby, Luis y Pablo arranquen el Hito 1.
 
-#### 📝 RF-37, RF-38, RF-39, RF-43 — Pedidos de Venta y Máquina de Estados (`services/pedido.py`)
-- [ ] `listar_pedidos(usuario, *, local=None, vista=None, estado=None, cliente=None, search=None)`:
+#### 📝 RF-37, RF-38, RF-39, RF-43 — Pedidos de Venta y Máquina de Estados (`services/pedido.py`) — ✅ completado
+- [x] `listar_pedidos(usuario, *, local=None, vista=None, estado=None, cliente=None, search=None)`:
   - Soporta las dos vistas del RF-38: `vista="abiertos"` (`COTIZADO`, `CONFIRMADO`, `EN_PRODUCCION`, `LISTO`) y `vista="ventas"` (`ENTREGADO`, `FACTURADO`).
   - Aplica filtro multi-local vía `locales_operables(usuario)`.
-- [ ] `crear_pedido(usuario, *, cliente, local, lineas, moneda="USD", vendedor=None, fecha_compromiso=None)` y `actualizar_pedido(...)`:
+- [x] `crear_pedido(usuario, *, cliente, local, lineas, moneda="USD", vendedor=None, fecha_compromiso=None)` y `actualizar_pedido(...)`:
   - Valida `acceso_local_permitido(usuario, local)` y genera código único con `ContadorCorrelativo.obtener_siguiente(TipoComprobante.PRESUPUESTO, local)`.
   - Valida coherencia de `LineaPedido` según `TipoLineaPedido` (`PRODUCTO`, `PRODUCTO_PERSONALIZADO`, `SERVICIO_PURO`) y reglas de medida.
   - Consulta precios al módulo `pricing` (RF-39) mediante adaptador desacoplado, guardando el snapshot en `precio_unitario` e `item_precio`. Solo permite modificar precios en estado `COTIZADO` (o con permiso de gerente/admin).
   - Recalcula y persiste `PedidoVenta.total` de forma atómica.
-- [ ] Transiciones de máquina de estados (RF-37):
+- [x] Transiciones de máquina de estados (RF-37):
   - `confirmar_pedido(pedido, *, usuario=None)` (`COTIZADO → CONFIRMADO`, asigna `confirmado_en`).
   - `enviar_a_produccion(pedido, *, usuario=None)` (`CONFIRMADO → EN_PRODUCCION`).
   - `marcar_pedido_listo(pedido, *, usuario=None)` (`CONFIRMADO | EN_PRODUCCION → LISTO`) y función fachada `marcar_pedido_listo_desde_produccion(pedido_id, *, usuario=None)` para consumo de Gaby.
   - `marcar_entregado(pedido, *, usuario=None)` (`LISTO → ENTREGADO`).
   - `anular_pedido(pedido, *, motivo, usuario=None)` (RF-43): exige `motivo` no vacío; bloquea si ya tiene factura activa (o exige anular factura primero); registra evento en `audit` vía hook desacoplado.
-- [ ] Endpoints (`views_pedido.py`):
+- [x] Endpoints (`views_pedido.py`):
   - `GET/POST /api/v1/sales/pedidos/`
   - `GET/PATCH /api/v1/sales/pedidos/{id}/`
   - `POST /api/v1/sales/pedidos/{id}/confirmar/`
@@ -175,18 +175,18 @@ backend/apps/production/
   - `POST /api/v1/sales/pedidos/{id}/entregar/`
   - `POST /api/v1/sales/pedidos/{id}/anular/`
 
-#### 📝 RF-40, RF-41, RF-43 — Facturación Propia y Stock (`services/factura.py`)
-- [ ] `emitir_factura(pedido, *, usuario, tipo="PROPIA")`:
+#### 📝 RF-40, RF-41, RF-43 — Facturación Propia y Stock (`services/factura.py`) — ✅ completado
+- [x] `emitir_factura(pedido, *, usuario, tipo="PROPIA")`:
   - Valida que el pedido esté en estado apto (`LISTO` o `ENTREGADO`), pertenezca a un local operable por el usuario y no tenga ya una factura `EMITIDA`.
   - Consulta el saldo del pedido vía `saldo_pedido(pedido)` (fachada de Luis) si aplica validación de cobro completo o permiso especial.
   - Obtiene numeración correlativa atómica con `ContadorCorrelativo.obtener_siguiente(TipoComprobante.FACTURA, pedido.local)`.
   - Descuenta stock del local vía `salida_de_stock(...)` para las líneas físicas (`PRODUCTO` / `PRODUCTO_PERSONALIZADO` con `variante`), usando el número de factura como `referencia`.
   - Cambia el estado de `PedidoVenta` a `FACTURADO` y deja preparado el hook hacia `documents` (factura y nota de entrega RF-41) y `audit`.
-- [ ] `anular_factura(factura, *, motivo, usuario)`:
+- [x] `anular_factura(factura, *, motivo, usuario)`:
   - Exige `motivo` no vacío (constraint `sales_factura_anulacion_ck`), marca `estado=ANULADA`, revierte stock en el local vía `entrada_a_stock(...)` (RF-43) y devuelve el pedido a estado consistente (o permite anular el pedido).
-- [ ] `datos_nota_entrega(pedido, *, usuario)`:
+- [x] `datos_nota_entrega(pedido, *, usuario)`:
   - Expone estructura serializada de ítems físicos entregados lista para consumo de `documents` (RF-41).
-- [ ] Endpoints (`views_factura.py`):
+- [x] Endpoints (`views_factura.py`):
   - `GET /api/v1/sales/facturas/` (filtros: `local`, `estado`, `tipo`, `fecha_desde`, `fecha_hasta`, `search`)
   - `GET /api/v1/sales/facturas/{id}/`
   - `POST /api/v1/sales/facturas/emitir/` (o `POST /api/v1/sales/pedidos/{id}/facturar/`)
@@ -198,12 +198,12 @@ backend/apps/production/
 - [ ] Registrar en `production/urls.py` los viewsets de Gaby (`ordenes`, `pasos`, `consumos`) y Pablo (`maquinas`, `operaciones`).
 - [ ] Conectar ganchos transversales con `pricing`, `audit` y `documents` según disponibilidad en `develop`, y validar suite completa verde.
 
-#### 🌱 Tests (`tests/test_pedido.py`, `tests/test_factura.py`)
-- [ ] Cotización multi-línea (`PRODUCTO`, `PRODUCTO_PERSONALIZADO`, `SERVICIO_PURO`) con mock/adaptador de `pricing` y bloqueo de precio tras confirmar.
-- [ ] Máquina de estados completa y rechazo de transiciones inválidas.
-- [ ] Filtros `vista=abiertos` vs `vista=ventas` y scope multi-local.
-- [ ] Emisión de factura con correlativo único por `(tipo, local, año)` y descuento real en `inventory.Stock`.
-- [ ] Anulación de factura y pedido con motivo obligatorio y reversa real de stock.
+#### 🌱 Tests (`tests/test_pedido.py`, `tests/test_factura.py`) — ✅ completado
+- [x] Cotización multi-línea (`PRODUCTO`, `PRODUCTO_PERSONALIZADO`, `SERVICIO_PURO`) con mock/adaptador de `pricing` y bloqueo de precio tras confirmar.
+- [x] Máquina de estados completa y rechazo de transiciones inválidas.
+- [x] Filtros `vista=abiertos` vs `vista=ventas` y scope multi-local.
+- [x] Emisión de factura con correlativo único por `(tipo, local, año)` y descuento real en `inventory.Stock`.
+- [x] Anulación de factura y pedido con motivo obligatorio y reversa real de stock.
 
 ---
 
@@ -329,35 +329,35 @@ backend/apps/production/
 
 > **Antes de empezar Hito 1:** incorporar `feature/api-sales-pedidos-enrrill` en tu rama para recibir el Hito 0 (`permissions.py`, paquetes y firmas).
 
-#### 📝 RF-33 — Parque de Máquinas (`services/maquina.py`)
-- [ ] `listar_maquinas(usuario, *, local=None, tipo=None, estado=None, search=None)`:
+#### 📝 RF-33 — Parque de Máquinas (`services/maquina.py`) — ✅ completado
+- [x] `listar_maquinas(usuario, *, local=None, tipo=None, estado=None, search=None)`:
   - Filtra por `locales_operables(usuario)`.
-- [ ] `crear_maquina(usuario, *, codigo, nombre, local, tipo="OTRO", estado="OPERATIVA")`:
+- [x] `crear_maquina(usuario, *, codigo, nombre, local, tipo="OTRO", estado="OPERATIVA")`:
   - Valida `acceso_local_permitido(usuario, local)` y unicidad de `codigo`.
-- [ ] `actualizar_maquina(maquina, *, datos, usuario=None)`, `cambiar_estado_maquina(maquina, *, estado, usuario=None)` y `desactivar_maquina(maquina, *, usuario=None)` (baja lógica).
-- [ ] Endpoints (`views_maquina.py`):
+- [x] `actualizar_maquina(maquina, *, datos, usuario=None)`, `cambiar_estado_maquina(maquina, *, estado, usuario=None)` y `desactivar_maquina(maquina, *, usuario=None)` (baja lógica).
+- [x] Endpoints (`views_maquina.py`):
   - `GET/POST /api/v1/production/maquinas/`
   - `GET/PATCH/DELETE /api/v1/production/maquinas/{id}/`
   - `PATCH /api/v1/production/maquinas/{id}/estado/`
 
-#### 📝 RF-33 — Operaciones de Máquina y Horas Operativas (`services/operacion.py`)
-- [ ] `registrar_operacion(paso, *, maquina, operador_trabajador, duracion_minutos, resultado="COMPLETADO", nota="", usuario=None)`:
+#### 📝 RF-33 — Operaciones de Máquina y Horas Operativas (`services/operacion.py`) — ✅ completado
+- [x] `registrar_operacion(paso, *, maquina, operador_trabajador, duracion_minutos, resultado="COMPLETADO", nota="", usuario=None)`:
   - Valida `acceso_local_permitido(usuario, paso.local)` y que `paso.estado == EN_PROCESO`.
   - Valida que `maquina.local_id == paso.local_id` y `maquina.estado == OPERATIVA`.
   - Crea `OperacionMaquina` y suma atómicamente `(duracion_minutos / Decimal("60"))` a `maquina.horas_operativas` con `select_for_update()`.
-- [ ] `listar_operaciones(usuario, *, paso=None, orden_produccion=None, maquina=None, operador=None, resultado=None)`:
+- [x] `listar_operaciones(usuario, *, paso=None, orden_produccion=None, maquina=None, operador=None, resultado=None)`:
   - Filtrado por `locales_operables(usuario)` y filtros útiles para eficiencia futura.
-- [ ] `total_horas_orden(orden)` *(exportada por fachada `production.services` para consumo de Gaby en `cerrar_orden`)*:
+- [x] `total_horas_orden(orden)` *(exportada por fachada `production.services` para consumo de Gaby en `cerrar_orden`)*:
   - Suma `duracion_minutos` de las operaciones activas de todos los pasos de la orden y retorna el total en horas (`Decimal` cuantizado a 2 decimales) más desglose por tipo/resultado si se requiere.
-- [ ] Endpoints (`views_operacion.py`):
+- [x] Endpoints (`views_operacion.py`):
   - `GET/POST /api/v1/production/operaciones/`
   - `GET /api/v1/production/operaciones/{id}/`
 
-#### 🌱 Tests (`tests/test_maquina.py`, `tests/test_operacion.py`)
-- [ ] CRUD de máquinas con scope multi-local y transición de estados (`OPERATIVA`, `MANTENIMIENTO`, `INACTIVA`).
-- [ ] Registro de operación valida paso `EN_PROCESO`, máquina operativa y coincidencia de local entre máquina y paso.
-- [ ] Acumulación exacta de `horas_operativas` en `Maquina` tras múltiples operaciones.
-- [ ] `total_horas_orden(orden)` suma correctamente operaciones de múltiples pasos y excluye inactivas.
+#### 🌱 Tests (`tests/test_maquina.py`, `tests/test_operacion.py`) — ✅ completado (33 tests)
+- [x] CRUD de máquinas con scope multi-local y transición de estados (`OPERATIVA`, `MANTENIMIENTO`, `INACTIVA`).
+- [x] Registro de operación valida paso `EN_PROCESO`, máquina operativa y coincidencia de local entre máquina y paso.
+- [x] Acumulación exacta de `horas_operativas` en `Maquina` tras múltiples operaciones.
+- [x] `total_horas_orden(orden)` suma correctamente operaciones de múltiples pasos y excluye inactivas.
 
 ---
 
