@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { Icono } from "../../components/Icono";
 import { useAuth } from "../../hooks/useAuth";
 import { useAviso } from "../../hooks/useAviso";
@@ -14,7 +15,7 @@ import { cerrarSesion } from "../../services/auth";
  */
 const MODULOS = [
   { id: "dashboard", texto: "Dashboard", icono: "inicio", ruta: "/" },
-  { id: "ventas", texto: "Ventas", icono: "ventas", roles: ["gerente", "vendedor"] },
+  { id: "ventas", texto: "Ventas", icono: "ventas", ruta: "/ventas", roles: ["gerente", "vendedor"] },
   { id: "produccion", texto: "Producción", icono: "produccion", ruta: "/produccion/materia-prima", roles: ["gerente", "operario"] },
   { id: "inventario", texto: "Inventario", icono: "inventario", ruta: "/inventario", roles: ["gerente", "operario", "vendedor"] },
   { id: "compras", texto: "Compras", icono: "compras", roles: ["gerente"] },
@@ -44,6 +45,7 @@ const claseBotonIcono =
 export function Sidebar() {
   const usuario = useAuth((s) => s.usuario) ?? {};
   const mostrarAviso = useAviso((s) => s.mostrar);
+  const queryClient = useQueryClient();
   // En pantallas angostas el menú se pliega bajo una barra superior.
   const [abierto, setAbierto] = useState(false);
 
@@ -60,6 +62,7 @@ export function Sidebar() {
 
   function salir() {
     cerrarSesion();
+    queryClient.clear();
   }
 
   return (
@@ -91,7 +94,12 @@ export function Sidebar() {
             {modulos.map((m) => (
               <li key={m.id}>
                 {m.ruta ? (
-                  <NavLink to={m.ruta} end={m.ruta === "/"} className={({ isActive }) => claseEnlace(isActive)} onClick={() => setAbierto(false)}>
+                  <NavLink
+                    to={m.ruta}
+                    end={m.ruta === "/"}
+                    className={({ isActive }) => claseEnlace(isActive)}
+                    onClick={() => setAbierto(false)}
+                  >
                     <Icono nombre={m.icono} />
                     {m.texto}
                   </NavLink>
