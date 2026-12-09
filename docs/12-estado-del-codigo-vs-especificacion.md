@@ -43,9 +43,9 @@ La base de datos está culminada y operativa para el arranque de los demás equi
 
 | Área | Equipo responsable | Pendiente |
 | --- | --- | --- |
-| **Backend (API y Servicios)** | Grupo de Backend | Implementar lógica de negocio en `services.py`, `permissions.py`, serializers, views y endpoints `/api/v1/` de los 11 módulos. |
-| **Frontend (SPA React)** | Grupo de Frontend | Conectar las 11 features de `frontend/src/features/` contra los endpoints reales de la API REST. |
-| **Pruebas de integración** | Backend / Gestión | Ejecutar `pytest` completo contra PostgreSQL (local o branch de prueba en Neon) conforme avancen los servicios y endpoints. |
+| **Backend (API y Servicios)** | Grupo de Backend | `core` (usuarios, perfil, contraseñas y locales), `catalog`, `inventory` y `hr` (trabajadores y asignaciones) están implementados y cubiertos por pruebas. Faltan `purchasing`, `production`, `sales`, `pricing`, `documents`, `reports` y `audit`. |
+| **Frontend (SPA React)** | Grupo de Frontend | Conectar las features de `frontend/src/features/` contra los endpoints reales de la API REST, incluyendo usuarios, perfil, locales y RRHH. |
+| **Pruebas de integración** | Backend / Gestión | Mantener `pytest` completo contra PostgreSQL local; la suite actual pasa con 301 pruebas. |
 
 ## Referencias
 - [03 Requerimientos del sistema](03-requerimientos-del-sistema.md)

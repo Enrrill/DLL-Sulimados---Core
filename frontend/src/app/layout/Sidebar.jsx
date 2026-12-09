@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
 import { Icono } from "../../components/Icono";
 import { useAuth } from "../../hooks/useAuth";
 import { useAviso } from "../../hooks/useAviso";
@@ -23,8 +22,11 @@ const MODULOS = [
   { id: "precios", texto: "Precios", icono: "precios", roles: ["gerente", "vendedor"] },
   { id: "documentos", texto: "Documentos", icono: "documentos", roles: ["gerente", "vendedor"] },
   { id: "reportes", texto: "Reportes", icono: "reportes", roles: ["gerente"] },
-  { id: "rrhh", texto: "Trabajadores", icono: "rrhh", roles: [] },
+  { id: "usuarios", texto: "Usuarios", icono: "usuarios", ruta: "/usuarios", roles: ["admin"] },
+  { id: "locales", texto: "Locales", icono: "locales", ruta: "/locales", roles: ["admin"] },
+  { id: "rrhh", texto: "Trabajadores", icono: "rrhh", ruta: "/rrhh/trabajadores", roles: ["admin", "gerente"] },
   { id: "auditoria", texto: "Auditoría", icono: "auditoria", ruta: "/auditoria/movimientos", roles: ["gerente", "operario"] },
+  { id: "perfil", texto: "Mi perfil", icono: "perfil", ruta: "/perfil" },
 ];
 
 const puedeVer = (modulo, rol) => !modulo.roles || rol === "admin" || modulo.roles.includes(rol);
@@ -42,7 +44,6 @@ const claseBotonIcono =
 export function Sidebar() {
   const usuario = useAuth((s) => s.usuario) ?? {};
   const mostrarAviso = useAviso((s) => s.mostrar);
-  const queryClient = useQueryClient();
   // En pantallas angostas el menú se pliega bajo una barra superior.
   const [abierto, setAbierto] = useState(false);
 
@@ -59,7 +60,6 @@ export function Sidebar() {
 
   function salir() {
     cerrarSesion();
-    queryClient.clear();
   }
 
   return (

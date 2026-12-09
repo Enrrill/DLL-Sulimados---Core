@@ -17,6 +17,7 @@ from rest_framework.response import Response
 
 from backend.apps.catalog.models import Material
 from backend.apps.core.models import Local
+from backend.apps.core.permissions import es_global
 from backend.apps.inventory import services
 from backend.apps.inventory.permissions import (
     PermisoInventario,
@@ -61,7 +62,7 @@ def _local_con_alcance(request):
         if not acceso_local_permitido(usuario, local):
             raise PermissionDenied("No tiene acceso a ese local.")
         return local
-    if getattr(usuario, "is_superuser", False) or usuario.es_global:
+    if es_global(usuario):
         return None
     if usuario.local_id is None:
         raise PermissionDenied("El usuario no tiene un local asignado.")

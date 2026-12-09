@@ -1,4 +1,5 @@
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { FormMessage } from "../../../components/FormMessage";
 import { useAuth } from "../../../hooks/useAuth";
 import { LoginForm } from "../components/LoginForm";
 
@@ -7,6 +8,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const destino = location.state?.desde || "/";
+  const aviso = location.state?.aviso;
 
   // Si ya hay sesión no tiene sentido mostrar el login.
   if (access) return <Navigate to={destino} replace />;
@@ -24,6 +26,12 @@ export function LoginPage() {
             Iniciar sesión
           </h1>
         </div>
+
+        {aviso && (
+          <div className="mb-4">
+            <FormMessage tono="info">{aviso}</FormMessage>
+          </div>
+        )}
 
         <LoginForm onIngresar={() => navigate(destino, { replace: true })} />
       </section>

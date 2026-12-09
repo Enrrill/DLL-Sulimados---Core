@@ -15,6 +15,7 @@
  */
 
 import { http } from "./http";
+import { cacheLocales } from "./localesCache";
 import { useAuth } from "../hooks/useAuth";
 import { extraerResultados, TAMANO_PAGINA } from "../utils/paginacion";
 
@@ -26,9 +27,6 @@ const RUTAS_RESPALDO = [
 ];
 
 const MAX_PAGINAS_RESPALDO = 5;
-
-let cacheMaestros = null;
-let solicitudMaestros = null;
 
 /** Clave única para deduplicar locales. */
 function claveLocal(local) {
@@ -168,13 +166,13 @@ export function localesDelUsuario() {
 /** Intenta cargar el maestro de locales; nunca lanza error (403/404 → []). */
 export async function obtenerLocalesMaestros({ refrescar = false } = {}) {
   if (refrescar) {
-    cacheMaestros = null;
-    solicitudMaestros = null;
+    cacheLocales.maestros = null;
+    cacheLocales.solicitud = null;
   }
-  if (cacheMaestros) return cacheMaestros;
-  if (solicitudMaestros) return solicitudMaestros;
+  if (cacheLocales.maestros) return cacheLocales.maestros;
+  if (cacheLocales.solicitud) return cacheLocales.solicitud;
 
-  solicitudMaestros = (async () => {
+  cacheLocales.solicitud = (async () => {
     try {
       const { data } = await http.get(RUTA_MAESTRO, {
         params: { page_size: 100 },
@@ -183,18 +181,18 @@ export async function obtenerLocalesMaestros({ refrescar = false } = {}) {
       extraerResultados(data).forEach((registro) => {
         agregarLocal(locales, normalizarLocal(registro));
       });
-      cacheMaestros = ordenarLocales(locales);
-      return cacheMaestros;
+      cacheLocales.maestros = ordenarLocales(locales);
+      return cacheLocales.maestros;
     } catch {
       // El endpoint puede no existir o estar restringido: se usa el respaldo.
-      cacheMaestros = [];
-      return cacheMaestros;
+      cacheLocales.maestros = [];
+      return cacheLocales.maestros;
     } finally {
-      solicitudMaestros = null;
+      cacheLocales.solicitud = null;
     }
   })();
 
-  return solicitudMaestros;
+  return cacheLocales.solicitud;
 }
 
 /** Pide todas las páginas (hasta el tope) de una ruta de inventario. */
@@ -283,7 +281,4 @@ export async function resolverLocales(opciones = {}) {
 }
 
 /** Limpia la caché (p. ej. al cerrar sesión o cambiar de usuario). */
-export function invalidarCacheLocales() {
-  cacheMaestros = null;
-  solicitudMaestros = null;
-}
+export { invalidarCacheLocales } from "./localesCache";

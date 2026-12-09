@@ -38,7 +38,7 @@ Todas las rutas de la API viven bajo el prefijo global `/api/v1/` (definido en `
 | **Production** | `/api/v1/production/` | Pendiente (`[]`) | Órdenes de producción y consumo en taller |
 | **Sales** | `/api/v1/sales/` | Pendiente (`[]`) | Clientes, pedidos y ventas |
 | **Pricing** | `/api/v1/pricing/` | Pendiente (`[]`) | Listas y matrices de precios |
-| **HR** | `/api/v1/hr/` | Pendiente (`[]`) | Empleados, asistencias y comisiones |
+| **HR** | `/api/v1/hr/` | Activo | Trabajadores y asignaciones multi-local (nómina diferida) |
 | **Documents** | `/api/v1/documents/` | Pendiente (`[]`) | Comprobantes y documentos PDF |
 | **Reports** | `/api/v1/reports/` | Pendiente (`[]`) | Reportes operativos y financieros |
 | **Audit** | `/api/v1/audit/` | Pendiente (`[]`) | Bitácora de auditoría |
@@ -96,8 +96,9 @@ Configurada globalmente con `PageNumberPagination` y `PAGE_SIZE = 20`:
 
 ### Alcance Multi-Local y Permisos RBAC (RF-16)
 Cada usuario tiene un `rol` (`admin`, `gerente`, `operario`, `vendedor`), un `local` asignado y una bandera booleana `es_global`:
+- El rol `admin` siempre implica `es_global: true`; la API fuerza esa combinación al crear o editar usuarios.
 - Si `es_global: true` (o `is_superuser: true`), puede consultar y operar **todos los locales** y ver el consolidado global.
-- Si `es_global: false`, solo ve y opera los recursos de su `local`. Intentar consultar u operar otro local devuelve `403 Forbidden`.
+- Si `es_global: false`, debe tener un `local` asignado y solo ve y opera los recursos de ese local. Intentar consultar u operar otro local devuelve `403 Forbidden` o `404`.
 
 | Rol | Permisos en Inventario y Catálogo |
 | --- | --- |
@@ -131,9 +132,31 @@ flowchart LR
 | Método | Ruta | Permiso | Descripción |
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/core/perfil/` | Usuario autenticado activo | Devuelve los datos del usuario logueado (`rol`, `local`, `local_info`, `es_global`). **Llamar inmediatamente tras el login.** |
-| `GET` | `/api/v1/core/locales/` | Admin o Gerente (`AccesoLocal`) | Lista locales activos visibles por el usuario. |
-| `POST` / `PATCH` / `DELETE` | `/api/v1/core/locales/` | Solo Admin | Administración de locales. |
-| `GET` | `/api/v1/core/usuarios/` | Solo Admin | Lista usuarios activos (solo lectura). |
+| `PATCH` | `/api/v1/core/perfil/` | Usuario autenticado activo | Actualiza `nombre`, `apellido` y `correo` propios. `rol`, `local`, `es_global` y `activo` son de solo lectura. |
+| `POST` | `/api/v1/core/perfil/cambiar-password/` | Usuario autenticado activo | Body `{"password_actual": "...", "password_nuevo": "..."}`. Revoca los refresh tokens emitidos. |
+| `GET` | `/api/v1/core/locales/` | Cualquier usuario activo | Lista locales activos dentro del alcance del usuario. Admin puede usar `?activo=false` para ver dados de baja. |
+| `POST` | `/api/v1/core/locales/` | Solo Admin | Crea un local (`codigo`, `nombre`, `direccion`, `telefono`, `persona_contacto`). |
+| `GET` / `PATCH` / `DELETE` | `/api/v1/core/locales/{id}/` | Solo Admin para escritura | Detalle, edición y baja lógica del local. |
+| `POST` | `/api/v1/core/locales/{id}/reactivar/` | Solo Admin | Reactiva un local dado de baja. |
+| `GET` / `POST` | `/api/v1/core/usuarios/` | Solo Admin | Lista paginada (incluye inactivos; filtros `rol`, `es_global`, `activo`, `local`) y alta de usuarios. |
+| `GET` / `PATCH` / `DELETE` | `/api/v1/core/usuarios/{id}/` | Solo Admin | Detalle, edición y baja lógica. La baja revoca los refresh tokens. |
+| `POST` | `/api/v1/core/usuarios/{id}/activar/` | Solo Admin | Reactiva un usuario dado de baja. |
+| `POST` | `/api/v1/core/usuarios/{id}/restablecer-password/` | Solo Admin | Body `{"password": "..."}`. Revoca los refresh tokens del usuario. |
+
+**Payload de alta de usuario (`POST /api/v1/core/usuarios/`):**
+```json
+{
+  "nombre_usuario": "jorge_op",
+  "correo": "jorge@dllsublimados.com",
+  "nombre": "Jorge",
+  "apellido": "Pérez",
+  "rol": "operario",
+  "local": 1,
+  "es_global": false,
+  "password": "Clave-Segura-123"
+}
+```
+El campo `password` es obligatorio al crear y opcional al editar. El rol `admin` fuerza `es_global: true`; un usuario con `es_global: false` debe enviar `local`.
 
 **Ejemplo de respuesta `GET /api/v1/core/perfil/`:**
 ```json
@@ -144,6 +167,7 @@ flowchart LR
   "nombre": "Jorge",
   "apellido": "Pérez",
   "rol": "operario",
+  "rol_display": "Operario de producción",
   "local": 1,
   "local_info": {
     "id": 1,
@@ -151,6 +175,7 @@ flowchart LR
     "nombre": "Local Principal",
     "direccion": "Av. Bolívar 123",
     "telefono": "0414-0000000",
+    "persona_contacto": "Ana Gómez",
     "activo": true
   },
   "es_global": false,
@@ -346,9 +371,70 @@ stateDiagram-v2
 
 ---
 
+### 4.4 Módulo RRHH (`/api/v1/hr/`)
+
+Gestiona trabajadores y su asignación multi-local (RF-48). La nómina y comisiones (RF-49 a RF-51) siguen diferidas. Acceso permitido a `admin` (global) y `gerente` (solo su local); `operario` y `vendedor` reciben `403`.
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| `GET` | `/api/v1/hr/trabajadores/` | Lista paginada. Admin ve todos; gerente solo trabajadores con asignación activa a su local. Filtros: `cargo`, `activo`; búsqueda: `nombre_completo`, `correo`, `telefono`. |
+| `POST` | `/api/v1/hr/trabajadores/` | Crea trabajador. Admin lo deja sin asignación; gerente lo asigna automáticamente a su local como principal. |
+| `GET` / `PATCH` / `DELETE` | `/api/v1/hr/trabajadores/{id}/` | Detalle, edición y baja lógica. El vínculo `usuario` es opcional y 1:1: un usuario no puede pertenecer a dos trabajadores. |
+| `POST` | `/api/v1/hr/trabajadores/{id}/activar/` | Reactiva un trabajador dado de baja. |
+| `GET` | `/api/v1/hr/trabajador-locales/` | Lista asignaciones. Admin ve todas; gerente solo las de su local. Filtros: `activo`, `es_principal`, `trabajador`, `local`. |
+| `POST` | `/api/v1/hr/trabajador-locales/` | Crea la asignación `{"trabajador": 1, "local": 2, "es_principal": false}`. Si el par ya existía dado de baja, lo reactiva. El gerente solo puede usar su local. |
+| `PATCH` | `/api/v1/hr/trabajador-locales/{id}/` | Solo permite cambiar `es_principal`. |
+| `DELETE` | `/api/v1/hr/trabajador-locales/{id}/` | Baja lógica. Si era el principal, promueve otra asignación activa. |
+| `POST` | `/api/v1/hr/trabajador-locales/{id}/marcar-principal/` | Marca esa asignación como principal; solo una asignación activa puede serlo. |
+
+**Regla de local principal:** si un trabajador tiene asignaciones activas, siempre existe exactamente una con `es_principal: true`. Los servicios ajustan las marcas de forma transaccional al crear, mover, dar de baja o marcar el principal.
+
+**Cargos válidos (`cargo`):** `IMPRESOR`, `VENDEDOR`, `DISENADOR`, `PLANCHADOR`, `CONFECCIONADOR`.
+
+**Payload de alta de trabajador (`POST /api/v1/hr/trabajadores/`):**
+```json
+{
+  "nombre_completo": "Ana Pérez",
+  "cargo": "VENDEDOR",
+  "telefono": "0414-1234567",
+  "correo": "ana@dllsublimados.com",
+  "fecha_ingreso": "2026-12-08",
+  "usuario": null
+}
+```
+
+**Respuesta de trabajador (resumen):**
+```json
+{
+  "id": 1,
+  "nombre_completo": "Ana Pérez",
+  "cargo": "VENDEDOR",
+  "cargo_display": "Vendedor",
+  "telefono": "0414-1234567",
+  "correo": "ana@dllsublimados.com",
+  "fecha_ingreso": "2026-12-08",
+  "usuario": null,
+  "usuario_info": null,
+  "asignaciones": [
+    {
+      "id": 5,
+      "trabajador": 1,
+      "trabajador_nombre": "Ana Pérez",
+      "local": 1,
+      "local_info": { "id": 1, "codigo": "L01", "nombre": "Local Principal" },
+      "es_principal": true,
+      "activo": true
+    }
+  ],
+  "activo": true
+}
+```
+
+---
+
 ## 5. Módulos Pendientes y Cómo Consumir una API Aún No Prevista
 
-Los módulos `purchasing`, `production`, `sales`, `pricing`, `hr`, `documents`, `reports` y `audit` ya tienen su prefijo reservado en `backend/config/urls.py`, pero su `urls.py` está actualmente vacío (`urlpatterns = []`).
+Los módulos `purchasing`, `production`, `sales`, `pricing`, `documents`, `reports` y `audit` ya tienen su prefijo reservado en `backend/config/urls.py`, pero su `urls.py` está actualmente vacío (`urlpatterns = []`).
 
 Cuando necesites integrar un endpoint que **todavía no existe** o **aún no está documentado**:
 
@@ -439,6 +525,9 @@ Ejecuta las peticiones en este orden para validar el flujo completo:
 5. **`POST {{baseUrl}}/inventory/lotes/<id>/consumo/`** → Prueba descontar cantidad y verifica que devuelve `201` con el movimiento generado.
 6. **`POST {{baseUrl}}/inventory/guias-transferencia/`** → Crea una guía en `BORRADOR`, luego prueba **`POST .../despachar/`** y **`POST .../recibir/`**.
 7. **`GET {{baseUrl}}/inventory/alertas-stock/`** y **`GET {{baseUrl}}/inventory/valorizacion/`** → Verifica respuesta según los permisos de tu rol (si pruebas con rol `operario`, `valorizacion/` debe responder `403 Forbidden`).
+8. **`GET {{baseUrl}}/core/locales/`** y **`GET {{baseUrl}}/core/usuarios/`** (con un usuario `admin`) → Verifica el alcance de locales, el listado de usuarios y los filtros `?rol=`, `?activo=`.
+9. **`POST {{baseUrl}}/core/usuarios/`** → Crea un usuario no global con `local`; confirma que un `admin` sin `local` se guarda con `es_global: true`.
+10. **`GET {{baseUrl}}/hr/trabajadores/`** → Con `admin` o `gerente`, crea un trabajador y luego **`POST {{baseUrl}}/hr/trabajador-locales/`** para asignarlo. Prueba **`POST .../marcar-principal/`** y verifica que solo quede una asignación activa con `es_principal: true`.
 
 ### Cómo probar endpoints futuros en Bruno
 Cuando Backend anuncie un nuevo endpoint de otro módulo (por ejemplo `purchasing` o `sales`):

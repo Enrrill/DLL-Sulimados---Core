@@ -123,6 +123,19 @@ export function extraerMensaje(datos) {
   return "";
 }
 
+/** Convierte los errores de campo de DRF en `{ campo: "mensaje" }`. */
+export function erroresPorCampo(datos) {
+  if (!datos || typeof datos !== "object" || Array.isArray(datos)) return {};
+
+  const errores = {};
+  for (const [campo, valor] of Object.entries(datos)) {
+    if (campo === "detail" || campo === "non_field_errors") continue;
+    const mensaje = extraerMensaje(valor);
+    if (mensaje) errores[campo] = mensaje;
+  }
+  return errores;
+}
+
 /**
  * Normaliza cualquier error de Axios/DRF a `ErrorApi`.
  * @param {unknown} error
