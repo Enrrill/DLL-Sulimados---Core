@@ -47,6 +47,7 @@ Punto de entrada a la especificación de **DLL Sublimados**: sistema de gestión
 | [Auditoría de lentitud de tests](auditorias/auditoria-lentitud-tests.md) | Causa raíz, evidencia, responsables y corrección de la suite lenta. |
 | [Auditoría de inventario frontend-backend](auditorias/inventario-frontend-backend.md) | Contrato real de la API de inventario frente al frontend. |
 | [Instrucciones frontend de inventario](auditorias/instrucciones-frontend-inventario.md) | Detalle de implementación de las pantallas de inventario. |
+| [Auditoría de PRs 18 a 25 del repositorio principal](auditorias/auditoria-prs-18-25-repo-principal.md) | Qué subió realmente cada PR ajeno, riesgos preliminares y pasos para verificar integridad, backend y documentación. |
 
 ### Modelo de datos por esquema
 

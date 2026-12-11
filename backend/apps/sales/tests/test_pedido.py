@@ -464,6 +464,24 @@ class ListarPedidosServiceTest(PedidoFixturesMixin, TestCase):
         self.assertNotIn(pedido_l2, visibles_l1)
         self.assertEqual(services.listar_pedidos(self.admin).count(), 2)
 
+    def test_admin_sin_bandera_global_ve_pedidos_de_todos_los_locales(self):
+        """El rol administrador implica alcance global aunque es_global sea False."""
+        pedido_l1 = self.crear_pedido()
+        pedido_l2 = self.crear_pedido(usuario=self.vendedor_l2, local=self.local_l2)
+        admin_no_global = Usuario.objects.create_user(
+            nombre_usuario="admin_no_global_pedidos",
+            correo="admin.no.global.pedidos@dll.test",
+            password="x",
+            rol=RolUsuario.ADMINISTRADOR,
+            es_global=False,
+            local=self.local_l1,
+        )
+
+        visibles = list(services.listar_pedidos(admin_no_global))
+
+        self.assertIn(pedido_l1, visibles)
+        self.assertIn(pedido_l2, visibles)
+
     def test_listar_pedidos_local_ajeno_falla(self):
         """Pedir un local fuera del alcance lanza PermissionDenied."""
         with self.assertRaises(PermissionDenied):

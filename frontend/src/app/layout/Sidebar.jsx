@@ -15,7 +15,7 @@ import { cerrarSesion } from "../../services/auth";
  */
 const MODULOS = [
   { id: "dashboard", texto: "Dashboard", icono: "inicio", ruta: "/" },
-  { id: "ventas", texto: "Ventas", icono: "ventas", roles: ["gerente", "vendedor"] },
+  { id: "ventas", texto: "Ventas", icono: "ventas", ruta: "/ventas", roles: ["gerente", "vendedor"] },
   { id: "produccion", texto: "Producción", icono: "produccion", ruta: "/produccion/materia-prima", roles: ["gerente", "operario"] },
   { id: "inventario", texto: "Inventario", icono: "inventario", ruta: "/inventario", roles: ["gerente", "operario", "vendedor"] },
   { id: "compras", texto: "Compras", icono: "compras", roles: ["gerente"] },
@@ -23,8 +23,11 @@ const MODULOS = [
   { id: "precios", texto: "Precios", icono: "precios", roles: ["gerente", "vendedor"] },
   { id: "documentos", texto: "Documentos", icono: "documentos", roles: ["gerente", "vendedor"] },
   { id: "reportes", texto: "Reportes", icono: "reportes", roles: ["gerente"] },
-  { id: "rrhh", texto: "Trabajadores", icono: "rrhh", roles: [] },
+  { id: "usuarios", texto: "Usuarios", icono: "usuarios", ruta: "/usuarios", roles: ["admin"] },
+  { id: "locales", texto: "Locales", icono: "locales", ruta: "/locales", roles: ["admin"] },
+  { id: "rrhh", texto: "Trabajadores", icono: "rrhh", ruta: "/rrhh/trabajadores", roles: ["admin", "gerente"] },
   { id: "auditoria", texto: "Auditoría", icono: "auditoria", ruta: "/auditoria/movimientos", roles: ["gerente", "operario"] },
+  { id: "perfil", texto: "Mi perfil", icono: "perfil", ruta: "/perfil" },
 ];
 
 const puedeVer = (modulo, rol) => !modulo.roles || rol === "admin" || modulo.roles.includes(rol);
@@ -91,7 +94,12 @@ export function Sidebar() {
             {modulos.map((m) => (
               <li key={m.id}>
                 {m.ruta ? (
-                  <NavLink to={m.ruta} end={m.ruta === "/"} className={({ isActive }) => claseEnlace(isActive)} onClick={() => setAbierto(false)}>
+                  <NavLink
+                    to={m.ruta}
+                    end={m.ruta === "/"}
+                    className={({ isActive }) => claseEnlace(isActive)}
+                    onClick={() => setAbierto(false)}
+                  >
                     <Icono nombre={m.icono} />
                     {m.texto}
                   </NavLink>

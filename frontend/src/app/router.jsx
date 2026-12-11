@@ -1,7 +1,12 @@
 import { Suspense, lazy } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { RutaProtegida } from "../features/auth/components/RutaProtegida";
+import { RutaPorRol } from "../features/auth/components/RutaPorRol";
 import { AppShell } from "./layout/AppShell";
+import { VentasLayout } from "../features/ventas/pages/VentasLayout";
+import { PedidosAbiertosPage } from "../features/ventas/pages/PedidosAbiertosPage";
+import { VentasListadoPage } from "../features/ventas/pages/VentasListadoPage";
+import { NuevoPedidoPage } from "../features/ventas/pages/NuevoPedidoPage";
 
 const LoginPage = lazy(() =>
   import("../features/auth/pages/LoginPage").then((m) => ({
@@ -63,6 +68,26 @@ const MateriaPrimaPage = lazy(() =>
     default: m.MateriaPrimaPage,
   }))
 );
+const PerfilPage = lazy(() =>
+  import("../features/perfil/pages/PerfilPage").then((m) => ({
+    default: m.PerfilPage,
+  }))
+);
+const UsuariosPage = lazy(() =>
+  import("../features/usuarios/pages/UsuariosPage").then((m) => ({
+    default: m.UsuariosPage,
+  }))
+);
+const LocalesPage = lazy(() =>
+  import("../features/locales/pages/LocalesPage").then((m) => ({
+    default: m.LocalesPage,
+  }))
+);
+const TrabajadoresPage = lazy(() =>
+  import("../features/rrhh/pages/TrabajadoresPage").then((m) => ({
+    default: m.TrabajadoresPage,
+  }))
+);
 
 function CargandoModulo() {
   return (
@@ -86,6 +111,44 @@ export function AppRouter() {
         <Route element={<RutaProtegida />}>
           <Route element={<AppShell />}>
             <Route path="/" element={<DashboardPage />} />
+            <Route path="/perfil" element={<PerfilPage />} />
+
+            {/* ── Módulo Ventas (feature/ui-ventas) ── */}
+            <Route path="/ventas" element={<VentasLayout />}>
+              <Route index element={<Navigate to="pedidos-abiertos" replace />} />
+              <Route path="pedidos-abiertos" element={<PedidosAbiertosPage />} />
+              <Route path="listado" element={<VentasListadoPage />} />
+              <Route path="nuevo" element={<NuevoPedidoPage />} />
+            </Route>
+
+            {/* ── Administración del sistema ── */}
+            <Route
+              path="/usuarios"
+              element={
+                <RutaPorRol roles={["admin"]}>
+                  <UsuariosPage />
+                </RutaPorRol>
+              }
+            />
+            <Route
+              path="/locales"
+              element={
+                <RutaPorRol roles={["admin"]}>
+                  <LocalesPage />
+                </RutaPorRol>
+              }
+            />
+
+            {/* ── RRHH: trabajadores y asignaciones multi-local ── */}
+            <Route
+              path="/rrhh/trabajadores"
+              element={
+                <RutaPorRol roles={["admin", "gerente"]}>
+                  <TrabajadoresPage />
+                </RutaPorRol>
+              }
+            />
+            <Route path="/rrhh" element={<Navigate to="/rrhh/trabajadores" replace />} />
 
             {/* ── Catálogo maestro (definiciones) ── */}
             <Route path="/catalogo" element={<CatalogoPage />} />

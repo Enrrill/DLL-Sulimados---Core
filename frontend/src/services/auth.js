@@ -1,15 +1,14 @@
 import { http } from "./http";
 import { useAuth } from "../hooks/useAuth";
+import { limpiarSesion } from "./sesion";
 
 /**
  * Autenticación contra el backend (SimpleJWT), según backend/config/urls.py
  * y backend/apps/core/urls.py:
  *   POST /api/v1/auth/token/          { nombre_usuario, password } -> { access, refresh }
  *   POST /api/v1/auth/token/refresh/  { refresh } -> { access, refresh }   (services/http.js)
+ *   POST /api/v1/auth/token/logout/   { refresh } -> revoca el refresh
  *   GET  /api/v1/core/perfil/         -> datos del usuario (UsuarioSerializer)
- *
- * El backend también ofrece POST /api/v1/auth/token/logout/ para revocar el
- * refresh token; cerrarSesion actualmente solo borra los tokens del navegador.
  *
  * Con VITE_AUTH_MOCK=true el login se simula en el navegador con USUARIO_DEMO,
  * para trabajar sin el backend levantado.
@@ -18,6 +17,7 @@ const USA_MOCK = import.meta.env.VITE_AUTH_MOCK === "true";
 
 const RUTAS = {
   token: "/auth/token/",
+  logout: "/auth/token/logout/",
   perfil: "/core/perfil/",
 };
 
@@ -60,20 +60,32 @@ async function loginReal({ nombre_usuario, password }) {
   } catch (error) {
     const status = error.response?.status;
     if (status === 400 || status === 401) throw new ErrorAuth("Usuario o contraseña incorrectos.");
+    if (status === 429) {
+      throw new ErrorAuth(
+        error.response?.data?.detail ||
+          "Demasiados intentos fallidos. Intenta de nuevo más tarde."
+      );
+    }
     if (!error.response) throw new ErrorAuth("No se pudo conectar con el servidor.");
     throw new ErrorAuth("El servidor no respondió como se esperaba. Intenta de nuevo.");
   }
 
-  // Si el perfil falla, se entra igual con el nombre de usuario escrito.
-  let usuario = { nombre_usuario };
+  let usuario;
   try {
     const { data } = await http.get(RUTAS.perfil, {
       headers: { Authorization: `Bearer ${tokens.access}` },
       sinSesion: true,
     });
     usuario = data;
-  } catch {
-    /* sin datos del perfil */
+  } catch (error) {
+    const status = error.response?.status;
+    if (status === 401 || status === 403) {
+      throw new ErrorAuth("Tu usuario no tiene acceso al sistema.");
+    }
+    if (!error.response) {
+      throw new ErrorAuth("No se pudo cargar tu perfil. Revisa la conexión.");
+    }
+    throw new ErrorAuth("No se pudo cargar tu perfil. Intenta de nuevo.");
   }
 
   return { access: tokens.access, refresh: tokens.refresh, usuario };
@@ -86,6 +98,32 @@ export async function iniciarSesion(credenciales) {
   return sesion;
 }
 
+/** Vuelve a leer el perfil autenticado y actualiza el usuario guardado. */
+export async function obtenerPerfil() {
+  if (USA_MOCK) {
+    const usuario = useAuth.getState().usuario;
+    if (!usuario) throw new ErrorAuth("No hay una sesión activa.");
+    return usuario;
+  }
+
+  const { data } = await http.get(RUTAS.perfil);
+  useAuth.getState().setUsuario(data);
+  return data;
+}
+
+/**
+ * Cierra la sesión local y revoca el refresh token en el backend.
+ * La limpieza es inmediata; la revocación se intenta en segundo plano.
+ */
 export function cerrarSesion() {
-  useAuth.getState().limpiarSesion();
+  const { refresh } = useAuth.getState();
+  limpiarSesion();
+
+  if (USA_MOCK || !refresh) return;
+
+  http
+    .post(RUTAS.logout, { refresh }, { sinSesion: true })
+    .catch(() => {
+      /* La sesión local ya quedó cerrada. */
+    });
 }

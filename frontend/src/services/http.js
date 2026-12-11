@@ -1,5 +1,6 @@
 import axios from "axios";
 import { useAuth } from "../hooks/useAuth";
+import { limpiarSesion } from "./sesion";
 
 /**
  * Cliente HTTP único para la API de Django.
@@ -55,13 +56,15 @@ http.interceptors.response.use(
   async (error) => {
     const original = error.config;
     // `sinSesion`: llamadas que no usan la sesión guardada (p. ej. el login).
-    if (error.response?.status === 401 && original && !original.sinSesion && !original._reintento) {
-      original._reintento = true;
-      if (await refrescarToken()) {
-        original.headers.Authorization = `Bearer ${useAuth.getState().access}`;
-        return http(original);
+    if (error.response?.status === 401 && original && !original.sinSesion) {
+      if (!original._reintento) {
+        original._reintento = true;
+        if (await refrescarToken()) {
+          original.headers.Authorization = `Bearer ${useAuth.getState().access}`;
+          return http(original);
+        }
       }
-      useAuth.getState().limpiarSesion();
+      limpiarSesion();
     }
     return Promise.reject(error);
   }

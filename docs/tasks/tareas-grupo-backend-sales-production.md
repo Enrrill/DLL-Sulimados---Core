@@ -193,10 +193,11 @@ backend/apps/production/
   - `POST /api/v1/sales/facturas/{id}/anular/`
   - `GET /api/v1/sales/pedidos/{id}/nota-entrega/`
 
-#### 🔌 Hito 2 — Ensamblado final de `sales` y `production`
-- [ ] Registrar en `sales/urls.py` los viewsets de Enrrill (`pedidos`, `facturas`) y Luis (`clientes`, `cobros`).
-- [ ] Registrar en `production/urls.py` los viewsets de Gaby (`ordenes`, `pasos`, `consumos`) y Pablo (`maquinas`, `operaciones`).
-- [ ] Conectar ganchos transversales con `pricing`, `audit` y `documents` según disponibilidad en `develop`, y validar suite completa verde.
+#### 🔌 Hito 2 — Ensamblado final de `sales` y `production` — 🚧 en curso
+- [x] Registrar en `sales/urls.py` los viewsets de Enrrill (`pedidos` y sus acciones, `facturas` con `emitir` y `anular`). Los de Luis (`clientes`, `cobros`) quedan pendientes de que `feature/api-sales-clientes-cobros-luis` publique su Hito 1.
+- [x] Registrar en `production/urls.py` los viewsets de Pablo (`maquinas` con `estado` y baja lógica, `operaciones`). Los de Gaby (`ordenes`, `pasos`, `consumos`) quedan pendientes de que `feature/api-production-ordenes-gaby` publique su Hito 1.
+- [~] Conectar ganchos transversales: `audit` ya se invoca desde `services`; `documents` y `pricing` se activan solos cuando exista `documents.services` / `pricing.services` (hooks desacoplados con *fallback*). Suite completa verde: **403 passed**.
+- [x] Pruebas de ensamblado: `sales/tests/test_urls.py` y `production/tests/test_urls.py` resuelven las rutas montadas.
 
 #### 🌱 Tests (`tests/test_pedido.py`, `tests/test_factura.py`) — ✅ completado
 - [x] Cotización multi-línea (`PRODUCTO`, `PRODUCTO_PERSONALIZADO`, `SERVICIO_PURO`) con mock/adaptador de `pricing` y bloqueo de precio tras confirmar.
@@ -329,35 +330,35 @@ backend/apps/production/
 
 > **Antes de empezar Hito 1:** incorporar `feature/api-sales-pedidos-enrrill` en tu rama para recibir el Hito 0 (`permissions.py`, paquetes y firmas).
 
-#### 📝 RF-33 — Parque de Máquinas (`services/maquina.py`)
-- [ ] `listar_maquinas(usuario, *, local=None, tipo=None, estado=None, search=None)`:
+#### 📝 RF-33 — Parque de Máquinas (`services/maquina.py`) — ✅ completado
+- [x] `listar_maquinas(usuario, *, local=None, tipo=None, estado=None, search=None)`:
   - Filtra por `locales_operables(usuario)`.
-- [ ] `crear_maquina(usuario, *, codigo, nombre, local, tipo="OTRO", estado="OPERATIVA")`:
+- [x] `crear_maquina(usuario, *, codigo, nombre, local, tipo="OTRO", estado="OPERATIVA")`:
   - Valida `acceso_local_permitido(usuario, local)` y unicidad de `codigo`.
-- [ ] `actualizar_maquina(maquina, *, datos, usuario=None)`, `cambiar_estado_maquina(maquina, *, estado, usuario=None)` y `desactivar_maquina(maquina, *, usuario=None)` (baja lógica).
-- [ ] Endpoints (`views_maquina.py`):
+- [x] `actualizar_maquina(maquina, *, datos, usuario=None)`, `cambiar_estado_maquina(maquina, *, estado, usuario=None)` y `desactivar_maquina(maquina, *, usuario=None)` (baja lógica).
+- [x] Endpoints (`views_maquina.py`):
   - `GET/POST /api/v1/production/maquinas/`
   - `GET/PATCH/DELETE /api/v1/production/maquinas/{id}/`
   - `PATCH /api/v1/production/maquinas/{id}/estado/`
 
-#### 📝 RF-33 — Operaciones de Máquina y Horas Operativas (`services/operacion.py`)
-- [ ] `registrar_operacion(paso, *, maquina, operador_trabajador, duracion_minutos, resultado="COMPLETADO", nota="", usuario=None)`:
+#### 📝 RF-33 — Operaciones de Máquina y Horas Operativas (`services/operacion.py`) — ✅ completado
+- [x] `registrar_operacion(paso, *, maquina, operador_trabajador, duracion_minutos, resultado="COMPLETADO", nota="", usuario=None)`:
   - Valida `acceso_local_permitido(usuario, paso.local)` y que `paso.estado == EN_PROCESO`.
   - Valida que `maquina.local_id == paso.local_id` y `maquina.estado == OPERATIVA`.
   - Crea `OperacionMaquina` y suma atómicamente `(duracion_minutos / Decimal("60"))` a `maquina.horas_operativas` con `select_for_update()`.
-- [ ] `listar_operaciones(usuario, *, paso=None, orden_produccion=None, maquina=None, operador=None, resultado=None)`:
+- [x] `listar_operaciones(usuario, *, paso=None, orden_produccion=None, maquina=None, operador=None, resultado=None)`:
   - Filtrado por `locales_operables(usuario)` y filtros útiles para eficiencia futura.
-- [ ] `total_horas_orden(orden)` *(exportada por fachada `production.services` para consumo de Gaby en `cerrar_orden`)*:
+- [x] `total_horas_orden(orden)` *(exportada por fachada `production.services` para consumo de Gaby en `cerrar_orden`)*:
   - Suma `duracion_minutos` de las operaciones activas de todos los pasos de la orden y retorna el total en horas (`Decimal` cuantizado a 2 decimales) más desglose por tipo/resultado si se requiere.
-- [ ] Endpoints (`views_operacion.py`):
+- [x] Endpoints (`views_operacion.py`):
   - `GET/POST /api/v1/production/operaciones/`
   - `GET /api/v1/production/operaciones/{id}/`
 
-#### 🌱 Tests (`tests/test_maquina.py`, `tests/test_operacion.py`)
-- [ ] CRUD de máquinas con scope multi-local y transición de estados (`OPERATIVA`, `MANTENIMIENTO`, `INACTIVA`).
-- [ ] Registro de operación valida paso `EN_PROCESO`, máquina operativa y coincidencia de local entre máquina y paso.
-- [ ] Acumulación exacta de `horas_operativas` en `Maquina` tras múltiples operaciones.
-- [ ] `total_horas_orden(orden)` suma correctamente operaciones de múltiples pasos y excluye inactivas.
+#### 🌱 Tests (`tests/test_maquina.py`, `tests/test_operacion.py`) — ✅ completado (33 tests)
+- [x] CRUD de máquinas con scope multi-local y transición de estados (`OPERATIVA`, `MANTENIMIENTO`, `INACTIVA`).
+- [x] Registro de operación valida paso `EN_PROCESO`, máquina operativa y coincidencia de local entre máquina y paso.
+- [x] Acumulación exacta de `horas_operativas` en `Maquina` tras múltiples operaciones.
+- [x] `total_horas_orden(orden)` suma correctamente operaciones de múltiples pasos y excluye inactivas.
 
 ---
 
@@ -443,4 +444,3 @@ git push origin <tu_rama>
 - [11 Normas de código y POO](../11-normas-de-codigo-y-poo.md)
 - [14 Convenciones de commits](../14-convenciones-de-commits.md)
 - [15 Normas de pruebas](../15-normas-de-pruebas.md)
-

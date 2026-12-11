@@ -9,6 +9,7 @@ alcance multi-local (RF-16) se resuelve con ``acceso_local_permitido``.
 from rest_framework.permissions import BasePermission
 
 from backend.apps.core.choices import RolUsuario
+from backend.apps.core.permissions import es_global
 
 # ============================================================
 # Códigos de permiso del módulo
@@ -115,7 +116,7 @@ def acceso_local_permitido(usuario, local):
         ``es_global``, sin local asignado sobre catálogos globales, o
         coincidencia exacta de su local.
     """
-    if getattr(usuario, "is_superuser", False) or usuario.es_global:
+    if es_global(usuario):
         return True
     if local is None:
         return True
@@ -131,7 +132,7 @@ def locales_operables(usuario):
     """
     from backend.apps.core.models import Local
 
-    if getattr(usuario, "is_superuser", False) or usuario.es_global:
+    if es_global(usuario):
         return Local.objects.all()
     if usuario.local_id is None:
         return Local.objects.none()

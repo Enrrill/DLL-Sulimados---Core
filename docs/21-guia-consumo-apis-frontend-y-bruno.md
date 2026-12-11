@@ -35,10 +35,10 @@ Todas las rutas de la API viven bajo el prefijo global `/api/v1/` (definido en `
 | **Catalog** | `/api/v1/catalog/` | Activo (Solo lectura) | Categorías, subcategorías, unidades, tallas, materiales, productos, variantes y servicios |
 | **Inventory** | `/api/v1/inventory/` | Activo | Stocks, movimientos, lotes, guías de transferencia, niveles mínimos, alertas y valorización |
 | **Purchasing** | `/api/v1/purchasing/` | Pendiente (`[]`) | Proveedores y órdenes de compra |
-| **Production** | `/api/v1/production/` | Pendiente (`[]`) | Órdenes de producción y consumo en taller |
-| **Sales** | `/api/v1/sales/` | Pendiente (`[]`) | Clientes, pedidos y ventas |
+| **Production** | `/api/v1/production/` | Activo (Hito 1) | Máquinas y operaciones de máquina; órdenes, pasos y consumos pendientes |
+| **Sales** | `/api/v1/sales/` | Activo (Hito 1) | Pedidos de venta y facturación propia; clientes y cobros pendientes |
 | **Pricing** | `/api/v1/pricing/` | Pendiente (`[]`) | Listas y matrices de precios |
-| **HR** | `/api/v1/hr/` | Pendiente (`[]`) | Empleados, asistencias y comisiones |
+| **HR** | `/api/v1/hr/` | Activo | Trabajadores y asignaciones multi-local (nómina diferida) |
 | **Documents** | `/api/v1/documents/` | Pendiente (`[]`) | Comprobantes y documentos PDF |
 | **Reports** | `/api/v1/reports/` | Pendiente (`[]`) | Reportes operativos y financieros |
 | **Audit** | `/api/v1/audit/` | Pendiente (`[]`) | Bitácora de auditoría |
@@ -96,8 +96,9 @@ Configurada globalmente con `PageNumberPagination` y `PAGE_SIZE = 20`:
 
 ### Alcance Multi-Local y Permisos RBAC (RF-16)
 Cada usuario tiene un `rol` (`admin`, `gerente`, `operario`, `vendedor`), un `local` asignado y una bandera booleana `es_global`:
+- El rol `admin` siempre implica `es_global: true`; la API fuerza esa combinación al crear o editar usuarios.
 - Si `es_global: true` (o `is_superuser: true`), puede consultar y operar **todos los locales** y ver el consolidado global.
-- Si `es_global: false`, solo ve y opera los recursos de su `local`. Intentar consultar u operar otro local devuelve `403 Forbidden`.
+- Si `es_global: false`, debe tener un `local` asignado y solo ve y opera los recursos de ese local. Intentar consultar u operar otro local devuelve `403 Forbidden` o `404`.
 
 | Rol | Permisos en Inventario y Catálogo |
 | --- | --- |
@@ -131,9 +132,31 @@ flowchart LR
 | Método | Ruta | Permiso | Descripción |
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/core/perfil/` | Usuario autenticado activo | Devuelve los datos del usuario logueado (`rol`, `local`, `local_info`, `es_global`). **Llamar inmediatamente tras el login.** |
-| `GET` | `/api/v1/core/locales/` | Admin o Gerente (`AccesoLocal`) | Lista locales activos visibles por el usuario. |
-| `POST` / `PATCH` / `DELETE` | `/api/v1/core/locales/` | Solo Admin | Administración de locales. |
-| `GET` | `/api/v1/core/usuarios/` | Solo Admin | Lista usuarios activos (solo lectura). |
+| `PATCH` | `/api/v1/core/perfil/` | Usuario autenticado activo | Actualiza `nombre`, `apellido` y `correo` propios. `rol`, `local`, `es_global` y `activo` son de solo lectura. |
+| `POST` | `/api/v1/core/perfil/cambiar-password/` | Usuario autenticado activo | Body `{"password_actual": "...", "password_nuevo": "..."}`. Revoca los refresh tokens emitidos. |
+| `GET` | `/api/v1/core/locales/` | Cualquier usuario activo | Lista locales activos dentro del alcance del usuario. Admin puede usar `?activo=false` para ver dados de baja. |
+| `POST` | `/api/v1/core/locales/` | Solo Admin | Crea un local (`codigo`, `nombre`, `direccion`, `telefono`, `persona_contacto`). |
+| `GET` / `PATCH` / `DELETE` | `/api/v1/core/locales/{id}/` | Solo Admin para escritura | Detalle, edición y baja lógica del local. |
+| `POST` | `/api/v1/core/locales/{id}/reactivar/` | Solo Admin | Reactiva un local dado de baja. |
+| `GET` / `POST` | `/api/v1/core/usuarios/` | Solo Admin | Lista paginada (incluye inactivos; filtros `rol`, `es_global`, `activo`, `local`) y alta de usuarios. |
+| `GET` / `PATCH` / `DELETE` | `/api/v1/core/usuarios/{id}/` | Solo Admin | Detalle, edición y baja lógica. La baja revoca los refresh tokens. |
+| `POST` | `/api/v1/core/usuarios/{id}/activar/` | Solo Admin | Reactiva un usuario dado de baja. |
+| `POST` | `/api/v1/core/usuarios/{id}/restablecer-password/` | Solo Admin | Body `{"password": "..."}`. Revoca los refresh tokens del usuario. |
+
+**Payload de alta de usuario (`POST /api/v1/core/usuarios/`):**
+```json
+{
+  "nombre_usuario": "jorge_op",
+  "correo": "jorge@dllsublimados.com",
+  "nombre": "Jorge",
+  "apellido": "Pérez",
+  "rol": "operario",
+  "local": 1,
+  "es_global": false,
+  "password": "Clave-Segura-123"
+}
+```
+El campo `password` es obligatorio al crear y opcional al editar. El rol `admin` fuerza `es_global: true`; un usuario con `es_global: false` debe enviar `local`.
 
 **Ejemplo de respuesta `GET /api/v1/core/perfil/`:**
 ```json
@@ -144,6 +167,7 @@ flowchart LR
   "nombre": "Jorge",
   "apellido": "Pérez",
   "rol": "operario",
+  "rol_display": "Operario de producción",
   "local": 1,
   "local_info": {
     "id": 1,
@@ -151,6 +175,7 @@ flowchart LR
     "nombre": "Local Principal",
     "direccion": "Av. Bolívar 123",
     "telefono": "0414-0000000",
+    "persona_contacto": "Ana Gómez",
     "activo": true
   },
   "es_global": false,
@@ -346,9 +371,163 @@ stateDiagram-v2
 
 ---
 
+### 4.4 Módulo RRHH (`/api/v1/hr/`)
+
+Gestiona trabajadores y su asignación multi-local (RF-48). La nómina y comisiones (RF-49 a RF-51) siguen diferidas. Acceso permitido a `admin` (global) y `gerente` (solo su local); `operario` y `vendedor` reciben `403`.
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| `GET` | `/api/v1/hr/trabajadores/` | Lista paginada. Admin ve todos; gerente solo trabajadores con asignación activa a su local. Filtros: `cargo`, `activo`; búsqueda: `nombre_completo`, `correo`, `telefono`. |
+| `POST` | `/api/v1/hr/trabajadores/` | Crea trabajador. Admin lo deja sin asignación; gerente lo asigna automáticamente a su local como principal. |
+| `GET` / `PATCH` / `DELETE` | `/api/v1/hr/trabajadores/{id}/` | Detalle, edición y baja lógica. El vínculo `usuario` es opcional y 1:1: un usuario no puede pertenecer a dos trabajadores. |
+| `POST` | `/api/v1/hr/trabajadores/{id}/activar/` | Reactiva un trabajador dado de baja. |
+| `GET` | `/api/v1/hr/trabajador-locales/` | Lista asignaciones. Admin ve todas; gerente solo las de su local. Filtros: `activo`, `es_principal`, `trabajador`, `local`. |
+| `POST` | `/api/v1/hr/trabajador-locales/` | Crea la asignación `{"trabajador": 1, "local": 2, "es_principal": false}`. Si el par ya existía dado de baja, lo reactiva. El gerente solo puede usar su local. |
+| `PATCH` | `/api/v1/hr/trabajador-locales/{id}/` | Solo permite cambiar `es_principal`. |
+| `DELETE` | `/api/v1/hr/trabajador-locales/{id}/` | Baja lógica. Si era el principal, promueve otra asignación activa. |
+| `POST` | `/api/v1/hr/trabajador-locales/{id}/marcar-principal/` | Marca esa asignación como principal; solo una asignación activa puede serlo. |
+
+**Regla de local principal:** si un trabajador tiene asignaciones activas, siempre existe exactamente una con `es_principal: true`. Los servicios ajustan las marcas de forma transaccional al crear, mover, dar de baja o marcar el principal.
+
+**Cargos válidos (`cargo`):** `IMPRESOR`, `VENDEDOR`, `DISENADOR`, `PLANCHADOR`, `CONFECCIONADOR`.
+
+**Payload de alta de trabajador (`POST /api/v1/hr/trabajadores/`):**
+```json
+{
+  "nombre_completo": "Ana Pérez",
+  "cargo": "VENDEDOR",
+  "telefono": "0414-1234567",
+  "correo": "ana@dllsublimados.com",
+  "fecha_ingreso": "2026-12-08",
+  "usuario": null
+}
+```
+
+**Respuesta de trabajador (resumen):**
+```json
+{
+  "id": 1,
+  "nombre_completo": "Ana Pérez",
+  "cargo": "VENDEDOR",
+  "cargo_display": "Vendedor",
+  "telefono": "0414-1234567",
+  "correo": "ana@dllsublimados.com",
+  "fecha_ingreso": "2026-12-08",
+  "usuario": null,
+  "usuario_info": null,
+  "asignaciones": [
+    {
+      "id": 5,
+      "trabajador": 1,
+      "trabajador_nombre": "Ana Pérez",
+      "local": 1,
+      "local_info": { "id": 1, "codigo": "L01", "nombre": "Local Principal" },
+      "es_principal": true,
+      "activo": true
+    }
+  ],
+  "activo": true
+}
+```
+
+---
+
+### 4.5 Módulo Ventas (`/api/v1/sales/`)
+
+Pedidos de venta con máquina de estados (RF-37 a RF-39, RF-43) y facturación propia con descuento de stock (RF-40, RF-41). Clientes (RF-36) y cobros (RF-42) todavía no están montados: sus rutas aparecerán en esta misma sección cuando llegue a `develop` la rama de Luis.
+
+- **Roles:** `admin` y `gerente` operan todo; `vendedor` consulta/crea pedidos y emite facturas; `operario` solo consulta pedidos.
+- **Alcance multi-local:** el queryset se filtra por `locales_operables(usuario)`. Enviar `?local=` fuera de alcance responde `403`.
+- **Sin `PUT` ni `DELETE`:** los pedidos se editan con `PATCH` y se anulan con `POST .../anular/`.
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| `GET` | `/api/v1/sales/pedidos/` | Lista paginada. Filtros: `local`, `vista` (`abiertos` = `COTIZADO`/`CONFIRMADO`/`EN_PRODUCCION`/`LISTO`, `ventas` = `ENTREGADO`/`FACTURADO`), `estado`, `cliente`, `search` (código). |
+| `POST` | `/api/v1/sales/pedidos/` | Crea un pedido en `COTIZADO` con sus líneas (RF-37). |
+| `GET` / `PATCH` | `/api/v1/sales/pedidos/{id}/` | Detalle con líneas, cobros y facturas, y edición parcial (RF-37, RF-39). |
+| `POST` | `/api/v1/sales/pedidos/{id}/confirmar/` | `COTIZADO → CONFIRMADO`; bloquea el precio de las líneas. |
+| `POST` | `/api/v1/sales/pedidos/{id}/enviar-produccion/` | `CONFIRMADO → EN_PRODUCCION`. |
+| `POST` | `/api/v1/sales/pedidos/{id}/marcar-listo/` | `EN_PRODUCCION → LISTO`; también lo dispara el cierre de una orden de producción. |
+| `POST` | `/api/v1/sales/pedidos/{id}/entregar/` | `LISTO → ENTREGADO`. |
+| `POST` | `/api/v1/sales/pedidos/{id}/anular/` | Anula con `{"motivo": "..."}` obligatorio y revierte stock (RF-43). |
+| `POST` | `/api/v1/sales/pedidos/{id}/facturar/` | Emite la factura propia del pedido y descuenta stock (RF-40). |
+| `GET` | `/api/v1/sales/pedidos/{id}/nota-entrega/` | Estructura de la nota de entrega física (RF-41). |
+| `GET` | `/api/v1/sales/facturas/` | Lista paginada. Filtros: `local`, `estado`, `tipo`, `fecha_desde`, `fecha_hasta`, `search` (número). |
+| `GET` | `/api/v1/sales/facturas/{id}/` | Detalle de la factura dentro del alcance del usuario. |
+| `POST` | `/api/v1/sales/facturas/emitir/` | Emisión directa con `{"pedido": 1, "tipo": "PROPIA"}`. |
+| `POST` | `/api/v1/sales/facturas/{id}/anular/` | Anula con `{"motivo": "..."}` y revierte stock (RF-43). |
+
+**Payload de alta de pedido (`POST /api/v1/sales/pedidos/`):**
+```json
+{
+  "cliente": 1,
+  "local": 1,
+  "moneda": "USD",
+  "fecha_compromiso": "2026-12-20",
+  "lineas": [
+    {
+      "tipo_linea": "PRODUCTO",
+      "variante": 3,
+      "cantidad": "2.0000",
+      "precio_unitario": "12.50"
+    }
+  ]
+}
+```
+
+Si se omite `precio_unitario`, el servicio intenta cotizar contra `pricing`. Ese módulo aún no expone `pricing.services`, así que **mientras no esté disponible, envía el precio explícito por línea** para evitar `500`.
+
+**Transiciones válidas del pedido:** `COTIZADO → CONFIRMADO → EN_PRODUCCION → LISTO → ENTREGADO → FACTURADO`; cualquier intento fuera de orden responde `400`.
+
+---
+
+### 4.6 Módulo Producción (`/api/v1/production/`)
+
+Parque de máquinas y registro de operaciones por paso (RF-33). Las órdenes de producción, pasos y consumos (RF-30 a RF-32, RF-34, RF-35) se montarán aquí cuando llegue a `develop` la rama de Gaby.
+
+- **Roles:** `admin` y `gerente` administran máquinas y registran operaciones; `operario` consulta máquinas y registra operaciones; `vendedor` solo consulta.
+- **Alcance multi-local:** `?local=` fuera de alcance responde `403`; los filtros por `paso`, `orden_produccion`, `maquina` u `operador` también se validan contra los locales operables.
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| `GET` | `/api/v1/production/maquinas/` | Lista paginada de máquinas activas. Filtros: `local`, `tipo`, `estado`, `search` (código/nombre). |
+| `POST` | `/api/v1/production/maquinas/` | Registra una máquina en un local operable. |
+| `GET` / `PATCH` / `DELETE` | `/api/v1/production/maquinas/{id}/` | Detalle, edición y baja lógica (`activo=false`). |
+| `PATCH` | `/api/v1/production/maquinas/{id}/estado/` | Cambia el estado operativo con `{"estado": "MANTENIMIENTO"}`. |
+| `GET` | `/api/v1/production/operaciones/` | Historial paginado. Filtros: `paso`, `orden_produccion`, `maquina`, `operador`, `resultado`. |
+| `POST` | `/api/v1/production/operaciones/` | Registra una operación y acumula `horas_operativas` en la máquina. |
+| `GET` | `/api/v1/production/operaciones/{id}/` | Detalle de la operación. |
+
+**Payload de alta de máquina:**
+```json
+{
+  "codigo": "MQ-001",
+  "nombre": "Plancha de calor 40x60",
+  "local": 1,
+  "tipo": "PLANCHA",
+  "estado": "OPERATIVA"
+}
+```
+
+**Payload de alta de operación:**
+```json
+{
+  "paso": 10,
+  "maquina": 1,
+  "operador_trabajador": 4,
+  "duracion_minutos": "45.00",
+  "resultado": "COMPLETADO",
+  "nota": ""
+}
+```
+
+Las operaciones son historial: no se editan ni se borran.
+
+---
+
 ## 5. Módulos Pendientes y Cómo Consumir una API Aún No Prevista
 
-Los módulos `purchasing`, `production`, `sales`, `pricing`, `hr`, `documents`, `reports` y `audit` ya tienen su prefijo reservado en `backend/config/urls.py`, pero su `urls.py` está actualmente vacío (`urlpatterns = []`).
+Los módulos `purchasing`, `pricing`, `documents`, `reports` y `audit` ya tienen su prefijo reservado en `backend/config/urls.py`, pero su `urls.py` está actualmente vacío (`urlpatterns = []`). En `sales` y `production` ya están montados los viewsets del Hito 1; sus dominios restantes (`clientes`/`cobros` y `órdenes`/`pasos`/`consumos`) están pendientes.
 
 Cuando necesites integrar un endpoint que **todavía no existe** o **aún no está documentado**:
 
@@ -439,6 +618,9 @@ Ejecuta las peticiones en este orden para validar el flujo completo:
 5. **`POST {{baseUrl}}/inventory/lotes/<id>/consumo/`** → Prueba descontar cantidad y verifica que devuelve `201` con el movimiento generado.
 6. **`POST {{baseUrl}}/inventory/guias-transferencia/`** → Crea una guía en `BORRADOR`, luego prueba **`POST .../despachar/`** y **`POST .../recibir/`**.
 7. **`GET {{baseUrl}}/inventory/alertas-stock/`** y **`GET {{baseUrl}}/inventory/valorizacion/`** → Verifica respuesta según los permisos de tu rol (si pruebas con rol `operario`, `valorizacion/` debe responder `403 Forbidden`).
+8. **`GET {{baseUrl}}/core/locales/`** y **`GET {{baseUrl}}/core/usuarios/`** (con un usuario `admin`) → Verifica el alcance de locales, el listado de usuarios y los filtros `?rol=`, `?activo=`.
+9. **`POST {{baseUrl}}/core/usuarios/`** → Crea un usuario no global con `local`; confirma que un `admin` sin `local` se guarda con `es_global: true`.
+10. **`GET {{baseUrl}}/hr/trabajadores/`** → Con `admin` o `gerente`, crea un trabajador y luego **`POST {{baseUrl}}/hr/trabajador-locales/`** para asignarlo. Prueba **`POST .../marcar-principal/`** y verifica que solo quede una asignación activa con `es_principal: true`.
 
 ### Cómo probar endpoints futuros en Bruno
 Cuando Backend anuncie un nuevo endpoint de otro módulo (por ejemplo `purchasing` o `sales`):

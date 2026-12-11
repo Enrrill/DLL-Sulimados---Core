@@ -18,6 +18,8 @@ export const useAuth = create(
 
       guardarSesion: ({ access, refresh, usuario }) => set({ access, refresh, usuario }),
 
+      setUsuario: (usuario) => set({ usuario }),
+
       // SimpleJWT rota el refresh (ROTATE_REFRESH_TOKENS): si viene uno nuevo, se reemplaza.
       actualizarTokens: ({ access, refresh }) =>
         set((estado) => ({ access, refresh: refresh ?? estado.refresh })),
