@@ -216,21 +216,21 @@ backend/apps/production/
 > **Antes de empezar Hito 1:** incorporar `feature/api-sales-pedidos-enrrill` en tu rama para recibir el Hito 0 (`permissions.py`, paquetes y firmas).
 
 #### 📝 RF-30, RF-35 — Órdenes de Producción y Cierre (`services/orden.py`)
-- [ ] `listar_ordenes(usuario, *, local=None, estado=None, pedido_venta_id=None, search=None)`:
+- [x] `listar_ordenes(usuario, *, local=None, estado=None, pedido_venta_id=None, search=None)`:
   - Devuelve órdenes donde `local_origen` o alguno de sus pasos pertenezca a `locales_operables(usuario)`.
-- [ ] `crear_orden(usuario, *, variante, cantidad, local_origen, pedido_venta_id=None, fecha_limite=None, pasos=None)`:
+- [x] `crear_orden(usuario, *, variante, cantidad, local_origen, pedido_venta_id=None, fecha_limite=None, pasos=None)`:
   - Valida `acceso_local_permitido(usuario, local_origen)` y genera código con `ContadorCorrelativo.obtener_siguiente(TipoComprobante.ORDEN_PRODUCCION, local_origen)`.
   - Si se provee `pasos`, crea la ruta inicial de `PasoProduccion` en la misma transacción.
   - Si proviene de `pedido_venta_id`, valida existencia y coordina transición de estado del pedido si aplica.
-- [ ] `iniciar_orden(orden, *, usuario=None)` y `anular_orden(orden, *, motivo="", usuario=None)`:
+- [x] `iniciar_orden(orden, *, usuario=None)` y `anular_orden(orden, *, motivo="", usuario=None)`:
   - Controla transiciones válidas (`CREADA → EN_PRODUCCION → TERMINADA | ANULADA`); bloquea anulación si ya está `TERMINADA`.
-- [ ] `cerrar_orden(orden, *, usuario=None, moneda="USD")`:
+- [x] `cerrar_orden(orden, *, usuario=None, moneda="USD")`:
   - Verifica que todos los pasos activos estén `TERMINADO` y exista al menos un paso.
   - Calcula `costo_materiales` a partir de los consumos útiles y desperdicios registrados sobre lotes/stock (convirtiendo según moneda si aplica).
   - Obtiene horas totales consultando `total_horas_orden(orden)` (fachada de Pablo) para calcular `costo_horas` y `costo_total = costo_materiales + costo_horas`, guardando `fecha_cierre = timezone.now()` (requisito del constraint `production_oc_cierre_ck`).
   - Ingresa automáticamente el producto terminado (`orden.variante`, `orden.cantidad`) al stock del **local del último paso** vía `entrada_a_stock(..., referencia=orden.codigo, usuario=usuario)`.
   - Si `orden.pedido_venta_id` no es nulo, invoca `marcar_pedido_listo_desde_produccion(orden.pedido_venta_id, usuario=usuario)` (fachada de `sales.services`).
-- [ ] Endpoints (`views_orden.py`):
+- [x] Endpoints (`views_orden.py`):
   - `GET/POST /api/v1/production/ordenes/`
   - `GET/PATCH /api/v1/production/ordenes/{id}/`
   - `POST /api/v1/production/ordenes/{id}/iniciar/`
@@ -238,18 +238,18 @@ backend/apps/production/
   - `POST /api/v1/production/ordenes/{id}/anular/`
 
 #### 📝 RF-31 — Ruta Multi-local por Pasos (`services/paso.py`)
-- [ ] `listar_pasos(usuario, *, orden_produccion=None, local=None, estado=None)`:
+- [x] `listar_pasos(usuario, *, orden_produccion=None, local=None, estado=None)`:
   - Filtra por locales operables del usuario (`local` del paso).
-- [ ] `agregar_paso(orden, *, orden_paso, tipo, local, trabajador=None, descripcion_tarea="", usuario=None)`:
+- [x] `agregar_paso(orden, *, orden_paso, tipo, local, trabajador=None, descripcion_tarea="", usuario=None)`:
   - Valida que la orden no esté `TERMINADA` ni `ANULADA`, y unicidad de `(orden, orden_paso)`.
-- [ ] `asignar_trabajador(paso, *, trabajador, usuario=None)`:
+- [x] `asignar_trabajador(paso, *, trabajador, usuario=None)`:
   - Valida acceso al local del paso y asigna `hr.Trabajador`.
-- [ ] `iniciar_paso(paso, *, usuario=None)` y `terminar_paso(paso, *, usuario=None)`:
+- [x] `iniciar_paso(paso, *, usuario=None)` y `terminar_paso(paso, *, usuario=None)`:
   - Valida `acceso_local_permitido(usuario, paso.local)` (un operario de L02 no inicia/cierra pasos de L01).
   - Exige secuencia: no iniciar el paso `N` si el paso anterior `N-1` no está `TERMINADO` (regla de ruta encadenada).
   - Al iniciar el primer paso de una orden `CREADA`, pasa la orden automáticamente a `EN_PRODUCCION`.
   - Registra `iniciado_en` / `terminado_en` respetando `iniciado_en <= terminado_en`.
-- [ ] Endpoints (`views_paso.py`):
+- [x] Endpoints (`views_paso.py`):
   - `GET/POST /api/v1/production/pasos/`
   - `GET/PATCH /api/v1/production/pasos/{id}/`
   - `POST /api/v1/production/pasos/{id}/iniciar/`
@@ -257,7 +257,7 @@ backend/apps/production/
   - `POST /api/v1/production/pasos/{id}/asignar/`
 
 #### 📝 RF-32, RF-34 — Consumos por Medición y Desperdicio (`services/consumo.py`)
-- [ ] `registrar_consumo(paso, *, cantidad_consumida, unidad_medida, lote=None, stock=None, tipo="USO", motivo_desperdicio="", usuario=None)`:
+- [x] `registrar_consumo(paso, *, cantidad_consumida, unidad_medida, lote=None, stock=None, tipo="USO", motivo_desperdicio="", usuario=None)`:
   - Valida `acceso_local_permitido(usuario, paso.local)` y que `paso.estado == EN_PROCESO`.
   - Valida regla XOR (`lote` o `stock`, nunca ambos ni ninguno) y pertenencia del lote/stock al mismo `paso.local`.
   - Si `tipo == DESPERDICIO`, exige `motivo_desperdicio` no vacío (`production_consumo_motivo_ck`).
@@ -265,16 +265,16 @@ backend/apps/production/
     - Si es `lote`: descuenta vía `consumir_lote(lote, cantidad=cantidad_consumida, usuario=usuario, referencia=...)`.
     - Si es `stock`: descuenta vía `salida_de_stock(paso.local, cantidad_consumida, material=stock.material, variante=stock.variante, referencia=..., usuario=usuario)`.
   - Registra el `ConsumoMaterial` y vincula `movimiento_stock_id` si corresponde.
-- [ ] `listar_consumos(usuario, *, paso=None, orden_produccion=None, tipo=None)`.
-- [ ] Endpoints (`views_consumo.py`):
+- [x] `listar_consumos(usuario, *, paso=None, orden_produccion=None, tipo=None)`.
+- [x] Endpoints (`views_consumo.py`):
   - `GET/POST /api/v1/production/consumos/`
   - `GET /api/v1/production/consumos/{id}/`
 
 #### 🌱 Tests (`tests/test_orden.py`, `tests/test_paso.py`, `tests/test_consumo.py`)
-- [ ] Creación de orden directa y desde pedido con ruta multi-local (L1 → L2).
-- [ ] Validación de encadenamiento de pasos y bloqueo por local ajeno (operario L1 no cierra paso de L2).
-- [ ] Consumo sobre `Lote` continuo descuenta `longitud_actual` en `inventory`; consumo `DESPERDICIO` exige motivo.
-- [ ] Cierre de orden exige pasos terminados, calcula costos (`costo_materiales + costo_horas` con `total_horas_orden`), ingresa producto terminado al `Stock` del último local y notifica pedido listo.
+- [x] Creación de orden directa y desde pedido con ruta multi-local (L1 → L2).
+- [x] Validación de encadenamiento de pasos y bloqueo por local ajeno (operario L1 no cierra paso de L2).
+- [x] Consumo sobre `Lote` continuo descuenta `longitud_actual` en `inventory`; consumo `DESPERDICIO` exige motivo.
+- [x] Cierre de orden exige pasos terminados, calcula costos (`costo_materiales + costo_horas` con `total_horas_orden`), ingresa producto terminado al `Stock` del último local y notifica pedido listo.
 
 ---
 
