@@ -215,6 +215,8 @@ backend/apps/production/
 
 > **Antes de empezar Hito 1:** incorporar `feature/api-sales-pedidos-enrrill` en tu rama para recibir el Hito 0 (`permissions.py`, paquetes y firmas).
 
+> **Cierre del módulo:** ver [22 Producción — alcance, limitaciones y mejoras](../22-produccion-ordenes-alcance-limitaciones-y-mejoras.md).
+
 #### 📝 RF-30, RF-35 — Órdenes de Producción y Cierre (`services/orden.py`)
 - [x] `listar_ordenes(usuario, *, local=None, estado=None, pedido_venta_id=None, search=None)`:
   - Devuelve órdenes donde `local_origen` o alguno de sus pasos pertenezca a `locales_operables(usuario)`.
