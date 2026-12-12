@@ -2,6 +2,7 @@ import { CabeceraPagina } from "../../../app/layout/AppShell";
 import { Button } from "../../../components/Button";
 import { Panel } from "../../../components/Panel";
 import { dinero, plural } from "../../../utils/formato";
+import { MetricasGenerales } from "../components/MetricasGenerales";
 import { TablaPedidosProduccion } from "../components/TablaPedidosProduccion";
 import { TablaStockCritico } from "../components/TablaStockCritico";
 import { TarjetaIndicador } from "../components/TarjetaIndicador";
@@ -78,6 +79,8 @@ export function DashboardPage() {
       )}
 
       {data && <Contenido datos={data} />}
+
+      <MetricasGenerales />
     </>
   );
 }
