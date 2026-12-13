@@ -35,12 +35,12 @@ Todas las rutas de la API viven bajo el prefijo global `/api/v1/` (definido en `
 | **Catalog** | `/api/v1/catalog/` | Activo (Solo lectura) | Categorías, subcategorías, unidades, tallas, materiales, productos, variantes y servicios |
 | **Inventory** | `/api/v1/inventory/` | Activo | Stocks, movimientos, lotes, guías de transferencia, niveles mínimos, alertas y valorización |
 | **Purchasing** | `/api/v1/purchasing/` | Pendiente (`[]`) | Proveedores y órdenes de compra |
-| **Production** | `/api/v1/production/` | Activo (Hito 1) | Máquinas y operaciones de máquina; órdenes, pasos y consumos pendientes |
-| **Sales** | `/api/v1/sales/` | Activo (Hito 1) | Pedidos de venta y facturación propia; clientes y cobros pendientes |
+| **Production** | `/api/v1/production/` | Activo | Máquinas, operaciones, órdenes de producción, pasos de la ruta y consumos de material |
+| **Sales** | `/api/v1/sales/` | Activo | Pedidos de venta, facturación propia, clientes y cobros multi-moneda |
 | **Pricing** | `/api/v1/pricing/` | Pendiente (`[]`) | Listas y matrices de precios |
 | **HR** | `/api/v1/hr/` | Activo | Trabajadores y asignaciones multi-local (nómina diferida) |
 | **Documents** | `/api/v1/documents/` | Pendiente (`[]`) | Comprobantes y documentos PDF |
-| **Reports** | `/api/v1/reports/` | Pendiente (`[]`) | Reportes operativos y financieros |
+| **Reports** | `/api/v1/reports/` | Activo | Métricas y dashboard operativo/financiero |
 | **Audit** | `/api/v1/audit/` | Pendiente (`[]`) | Bitácora de auditoría |
 
 ---

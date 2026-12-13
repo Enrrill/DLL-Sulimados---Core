@@ -25,7 +25,6 @@ from backend.apps.production.serializers.orden import (
     CrearOrdenProduccionSerializer,
     OrdenProduccionSerializer,
 )
-from backend.apps.production.services.orden import actualizar_orden
 
 _PERMISO_POR_ACCION = {
     "list": PermisoProduccion.ORDEN_VER,
@@ -120,7 +119,7 @@ class OrdenProduccionViewSet(viewsets.ModelViewSet):
         serializer = ActualizarOrdenProduccionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         orden = _ejecutar_servicio(
-            actualizar_orden,
+            services.actualizar_orden,
             orden,
             datos=serializer.validated_data,
             usuario=request.user,

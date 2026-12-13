@@ -193,11 +193,12 @@ backend/apps/production/
   - `POST /api/v1/sales/facturas/{id}/anular/`
   - `GET /api/v1/sales/pedidos/{id}/nota-entrega/`
 
-#### 🔌 Hito 2 — Ensamblado final de `sales` y `production` — 🚧 en curso
-- [x] Registrar en `sales/urls.py` los viewsets de Enrrill (`pedidos` y sus acciones, `facturas` con `emitir` y `anular`). Los de Luis (`clientes`, `cobros`) quedan pendientes de que `feature/api-sales-clientes-cobros-luis` publique su Hito 1.
-- [x] Registrar en `production/urls.py` los viewsets de Pablo (`maquinas` con `estado` y baja lógica, `operaciones`). Los de Gaby (`ordenes`, `pasos`, `consumos`) quedan pendientes de que `feature/api-production-ordenes-gaby` publique su Hito 1.
-- [~] Conectar ganchos transversales: `audit` ya se invoca desde `services`; `documents` y `pricing` se activan solos cuando exista `documents.services` / `pricing.services` (hooks desacoplados con *fallback*). Suite completa verde: **403 passed**.
-- [x] Pruebas de ensamblado: `sales/tests/test_urls.py` y `production/tests/test_urls.py` resuelven las rutas montadas.
+#### 🔌 Hito 2 — Ensamblado final de `sales` y `production` — ✅ completado
+- [x] Registrar en `sales/urls.py` los cuatro viewsets: `pedidos`, `facturas`, `clientes` y `cobros`.
+- [x] Registrar en `production/urls.py` los cinco viewsets: `maquinas`, `operaciones`, `ordenes`, `pasos` y `consumos`.
+- [x] Conectar ganchos transversales: `audit` ya se invoca desde `services`; `documents` y `pricing` se activan solos cuando exista `documents.services` / `pricing.services` (hooks desacoplados con *fallback*). Suite completa verde: **560 passed, 10 subtests passed**.
+- [x] Exportar `actualizar_orden` y `actualizar_paso` en `production/services/__init__.py` y consumirlas desde la fachada.
+- [x] Pruebas de ensamblado: `sales/tests/test_urls.py` y `production/tests/test_urls.py` resuelven todas las rutas reales montadas.
 
 #### 🌱 Tests (`tests/test_pedido.py`, `tests/test_factura.py`) — ✅ completado
 - [x] Cotización multi-línea (`PRODUCTO`, `PRODUCTO_PERSONALIZADO`, `SERVICIO_PURO`) con mock/adaptador de `pricing` y bloqueo de precio tras confirmar.
@@ -288,40 +289,41 @@ backend/apps/production/
 > **Antes de empezar Hito 1:** incorporar `feature/api-sales-pedidos-enrrill` en tu rama para recibir el Hito 0 (`permissions.py`, paquetes y firmas).
 
 #### 📝 RF-36 — Gestión de Clientes e Historial (`services/cliente.py`)
-- [ ] `listar_clientes(usuario, *, search=None, con_rif=None)`:
+- [x] `listar_clientes(usuario, *, search=None, con_rif=None)`:
   - Búsqueda por `nombre`, `rif`, `telefono` o `correo` sobre clientes activos.
-- [ ] `crear_cliente(usuario, *, nombre, telefono="", correo="", rif=None)`:
+- [x] `crear_cliente(usuario, *, nombre, telefono="", correo="", rif=None)`:
   - Normaliza `rif` vacío a `None` (consumidor final); evita duplicados activos de RIF cuando se provee.
-- [ ] `actualizar_cliente(cliente, *, datos, usuario=None)` y `desactivar_cliente(cliente, *, usuario=None)` (baja lógica `activo=False`).
-- [ ] `historial_pedidos_cliente(usuario, cliente)`:
+- [x] `actualizar_cliente(cliente, *, datos, usuario=None)` y `desactivar_cliente(cliente, *, usuario=None)` (baja lógica `activo=False`).
+- [x] `historial_pedidos_cliente(usuario, cliente)`:
   - Retorna los `PedidoVenta` del cliente filtrados por `locales_operables(usuario)` (un usuario de L01 ve los pedidos del cliente en L01; `es_global` ve todos).
-- [ ] Endpoints (`views_cliente.py`):
+- [x] Endpoints (`views_cliente.py`):
   - `GET/POST /api/v1/sales/clientes/`
   - `GET/PATCH/DELETE /api/v1/sales/clientes/{id}/`
   - `GET /api/v1/sales/clientes/{id}/pedidos/`
 
 #### 📝 RF-42 — Cobros Multi-Moneda y Cálculo de Saldo (`services/cobro.py`)
-- [ ] `saldo_pedido(pedido)` *(exportada por fachada `sales.services` para consumo de Enrrill al facturar)*:
+- [x] `saldo_pedido(pedido)` *(exportada por fachada `sales.services` para consumo de Enrrill al facturar)*:
   - Calcula `total_pedido`, `total_pagado_usd` (sumando cobros activos: los `USD` directos y los `VES` divididos entre `tasa_aplicada.dolares_a_bs`) y `saldo_pendiente_usd`.
-- [ ] `registrar_cobro(pedido, *, monto, moneda, metodo, referencia="", tasa_aplicada=None, usuario=None)`:
+- [x] `registrar_cobro(pedido, *, monto, moneda, metodo, referencia="", tasa_aplicada=None, usuario=None)`:
   - Valida `acceso_local_permitido(usuario, pedido.local)` y que el pedido no esté `ANULADO`.
   - Si `moneda == "VES"`: si no se pasa `tasa_aplicada`, resuelve `TasaCambio.obtener_vigente()`; si tampoco existe tasa activa registrada, lanza `ValidationError`/`ValueError` claro (respeta constraint `sales_cobro_tasa_bs_ck`).
   - Valida que el cobro no exceda el saldo pendiente del pedido (con tolerancia decimal de 0.01) y soporta abonos parciales o pago total.
-- [ ] `anular_cobro(cobro, *, usuario=None)`:
+- [x] `anular_cobro(cobro, *, usuario=None)`:
   - Marca `activo=False` y `anulado_en=timezone.now()`, recalculando el saldo efectivo del pedido.
-- [ ] `listar_cobros(usuario, *, pedido_venta=None, local=None, moneda=None, metodo=None, fecha_desde=None, fecha_hasta=None)`:
+- [x] `listar_cobros(usuario, *, pedido_venta=None, local=None, moneda=None, metodo=None, fecha_desde=None, fecha_hasta=None)`:
   - Filtrado por `locales_operables(usuario)` sobre `pedido_venta__local`.
-- [ ] Endpoints (`views_cobro.py`):
+- [x] Endpoints (`views_cobro.py`):
   - `GET/POST /api/v1/sales/cobros/`
   - `GET /api/v1/sales/cobros/{id}/`
   - `POST /api/v1/sales/cobros/{id}/anular/`
-  - `GET /api/v1/sales/pedidos/{id}/saldo/` (o action en `views_cobro.py` / detalle del pedido)
+  - `GET /api/v1/sales/cobros/saldo/?pedido={id}` (valida alcance multi-local del pedido)
 
 #### 🌱 Tests (`tests/test_cliente.py`, `tests/test_cobro.py`)
-- [ ] CRUD de cliente, normalización de RIF vacío (consumidor final) y baja lógica.
-- [ ] Historial de pedidos de cliente respetando scope multi-local del usuario.
-- [ ] Cobro en `USD` y cobro en `VES` usando tasa vigente automática o explícita; rechazo si falta tasa en Bs.
-- [ ] Abonos parciales acumulados, prevención de sobrepago y anulación de cobro restituyendo saldo pendiente.
+- [x] CRUD de cliente, normalización de RIF vacío (consumidor final) y baja lógica.
+- [x] Historial de pedidos de cliente respetando scope multi-local del usuario.
+- [x] Cobro en `USD` y cobro en `VES` usando tasa vigente automática o explícita; rechazo si falta tasa en Bs.
+- [x] Abonos parciales acumulados, prevención de sobrepago y anulación de cobro restituyendo saldo pendiente.
+- [x] Consulta de saldo restringida al local del pedido (403 para otro local).
 
 ---
 

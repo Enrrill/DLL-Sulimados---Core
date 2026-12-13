@@ -20,13 +20,13 @@ Documento de cierre del núcleo de `production` (RF-30 a RF-32, RF-34 y RF-35), 
 | Dominio | Rama o PR | Estado |
 | --- | --- | --- |
 | Sales pedidos (Enrrill) | `feature/api-sales-pedidos-enrrill` | Integrado en `develop` |
-| Sales clientes y cobros (Luis) | `feature/api-sales-clientes-cobros-luis` | Integrado en `develop` el 2026-12-12; el PR #27 del repo original queda abierto y será absorbido por el resumen |
+| Sales clientes y cobros (Luis) | `feature/api-sales-clientes-cobros-luis` | Integrado en `develop` el 2026-12-12; el PR #27 del repo original queda absorbido y cerrado a favor del PR #28 |
 | Production máquinas (Pablo) | PR #16 | Integrado en `develop` |
 | Production órdenes (Gaby) | PR #18 | Integrado en `develop` |
 | Core usuarios y locales (Gaby) | PR #17 | Integrado en `develop` |
 | Dashboard de reportes | PR #26 del repo original | Incorporado a la rama de resumen |
 
-La rama de integración es `feature/api-sales-production-resumen`, creada desde `develop` y sincronizada con `upstream/develop`.
+La rama de integración es `feature/api-sales-production-resumen`, creada desde `develop` y sincronizada con `upstream/develop`. El cierre registra los cinco viewsets de producción y los dos de clientes/cobros en los routers reales, exporta las funciones de actualización en la fachada de servicios y valida el alcance multi-local de la consulta de saldo.
 
 ## Alcance implementado
 
@@ -45,18 +45,14 @@ La rama de integración es `feature/api-sales-production-resumen`, creada desde 
 | Costo de consumos sobre stock | Solo los consumos desde `Lote` aportan a `costo_materiales`; los consumos desde `inventory.Stock` aportan `0` porque `Stock` no guarda costo | El costo del cierre puede quedar subestimado | Integrar la valorización de inventario al calcular el costo |
 | Tarifa de mano de obra | `costo_horas` usa `tarifa_hora` opcional o `settings.PRODUCCION_TARIFA_HORA`; si no se configura, vale `0` | Un cierre sin tarifa no refleja el costo real | Guardar tarifas por local o por tipo de trabajador en base de datos |
 | Conversión USD/VES | El cierre exige una `TasaCambio` vigente cuando la moneda no coincide | Sin tasa vigente el cierre falla | Precargar la tasa y reutilizarla durante todo el cierre |
-| Funciones de actualización | `actualizar_orden` y `actualizar_paso` no están exportadas en la fachada `services/__init__.py` porque ese archivo pertenece al Hito 0 | Las vistas importan desde el submódulo y la fachada queda incompleta | Exportarlas en la fachada cuando el dueño del Hito 0 lo habilite |
 | Trabajador asignado | No se valida que el trabajador pertenezca al local del paso mediante `TrabajadorLocal` | Se puede asignar un trabajador fuera de su local | Validar la asignación contra RRHH y el alcance del local |
 | Motivo de anulación | El motivo se envía al hook de auditoría, pero no se persiste en `OrdenProduccion` | Consultar el motivo requiere ir a la bitácora | Agregar un campo de anulación o consultar siempre la auditoría |
-| Registro de rutas | `production/urls.py` no se modificó; el registro de viewsets queda para el Hito 2 | Los endpoints aún no están expuestos al frontend | Registrar órdenes, pasos y consumos en el router del módulo |
 | Lote vencido | Al consumir un lote vencido se marca `VENCIDO` y el rollback depende de la transacción externa | Si se llama fuera de `atomic`, la marca puede quedar aplicada | Documentar y exigir el uso dentro de una transacción, o aislar la operación |
 
 ## Mejoras propuestas
 
 | Prioridad | Mejora | Motivo | Responsable sugerido |
 | --- | --- | --- | --- |
-| P1 | Registrar los viewsets en `production/urls.py` | Sin rutas el frontend no puede consumir el módulo | Hito 2 |
-| P1 | Exportar `actualizar_orden` y `actualizar_paso` en la fachada | Mantener una única puerta de entrada a los servicios | Dueño del Hito 0 |
 | P1 | Costear consumos sobre `Stock` con la valorización de inventario | Evitar cierres con costo incompleto | Backend |
 | P2 | Configurar tarifas de mano de obra por local | El costo por hora no debería depender de un valor global | Base de datos y backend |
 | P2 | Validar `TrabajadorLocal` al asignar pasos | Evitar asignaciones fuera del alcance del local | Backend y RRHH |

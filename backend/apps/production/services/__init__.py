@@ -20,6 +20,7 @@ from .operacion import (
     total_horas_orden,
 )
 from .orden import (
+    actualizar_orden,
     anular_orden,
     cerrar_orden,
     crear_orden,
@@ -28,6 +29,7 @@ from .orden import (
     obtener_orden,
 )
 from .paso import (
+    actualizar_paso,
     agregar_paso,
     asignar_trabajador,
     iniciar_paso,
@@ -51,6 +53,7 @@ __all__ = [
     "registrar_operacion",
     "total_horas_orden",
     # orden.py (Gaby)
+    "actualizar_orden",
     "anular_orden",
     "cerrar_orden",
     "crear_orden",
@@ -58,6 +61,7 @@ __all__ = [
     "listar_ordenes",
     "obtener_orden",
     # paso.py (Gaby)
+    "actualizar_paso",
     "agregar_paso",
     "asignar_trabajador",
     "iniciar_paso",

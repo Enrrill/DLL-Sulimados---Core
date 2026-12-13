@@ -2,9 +2,6 @@
 
 Lectura: rol con ``sales.cliente.ver``. Escritura: ``sales.cliente.administrar``.
 Las vistas delegan en ``sales.services.cliente`` (capa de servicios).
-
-El registro de rutas en ``sales/urls.py`` corresponde al Hito 2 (Enrrill);
-los tests montan su propio router con ``@override_settings``.
 """
 
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied

@@ -570,6 +570,26 @@ class CobroAPITest(PedidoFixturesMixin, APITestCase):
         self.assertEqual(respuesta.data["pagado_usd"], "5.08")
         self.assertEqual(respuesta.data["saldo_pendiente_usd"], "10.00")
 
+    def test_vendedor_del_local_consulta_saldo(self):
+        """El vendedor del local del pedido sí puede consultar el saldo."""
+        self.client.force_authenticate(user=self.vendedor_l1)
+
+        respuesta = self.client.get(
+            f"/api/v1/sales/cobros/saldo/?pedido={self.pedido.pk}"
+        )
+
+        self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
+
+    def test_vendedor_de_otro_local_no_consulta_saldo(self):
+        """El saldo respeta el alcance multi-local del usuario (403)."""
+        self.client.force_authenticate(user=self.vendedor_l2)
+
+        respuesta = self.client.get(
+            f"/api/v1/sales/cobros/saldo/?pedido={self.pedido.pk}"
+        )
+
+        self.assertEqual(respuesta.status_code, status.HTTP_403_FORBIDDEN)
+
     def test_saldo_sin_pedido_devuelve_400(self):
         """Sin el parámetro ``pedido`` la acción responde 400."""
         respuesta = self.client.get("/api/v1/sales/cobros/saldo/")

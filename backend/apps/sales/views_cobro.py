@@ -3,9 +3,6 @@
 Lectura: ``sales.cobro.ver``. Registro: ``sales.cobro.registrar``.
 Anulación: ``sales.cobro.anular``. Las vistas solo despachan a la capa de
 servicios; no contienen lógica de negocio.
-
-El registro de rutas en ``sales/urls.py`` corresponde al Hito 2 (Enrrill);
-los tests montan su propio router con ``@override_settings``.
 """
 
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
@@ -17,7 +14,11 @@ from rest_framework.response import Response
 
 from backend.apps.sales import services
 from backend.apps.sales.models import Cobro, PedidoVenta
-from backend.apps.sales.permissions import PermisoVentas, TienePermisoVentas
+from backend.apps.sales.permissions import (
+    PermisoVentas,
+    TienePermisoVentas,
+    acceso_local_permitido,
+)
 from backend.apps.sales.serializers.cobro import (
     CobroSerializer,
     CrearCobroSerializer,
@@ -152,6 +153,8 @@ class CobroViewSet(viewsets.ModelViewSet):
         Uso: ``GET /api/v1/sales/cobros/saldo/?pedido={id}``
         """
         pedido = _pedido_de_peticion(request, obligatorio=True)
+        if not acceso_local_permitido(request.user, pedido.local):
+            raise PermissionDenied("Sin acceso al local del pedido.")
         resumen = _ejecutar_servicio(services.saldo_pedido, pedido)
         datos = {"pedido": pedido.pk, "codigo": pedido.codigo, **resumen}
         return Response(SaldoPedidoSerializer(datos).data)

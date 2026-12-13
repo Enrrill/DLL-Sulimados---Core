@@ -24,7 +24,6 @@ from backend.apps.production.serializers.paso import (
     CrearPasoProduccionSerializer,
     PasoProduccionSerializer,
 )
-from backend.apps.production.services.paso import actualizar_paso
 
 _PERMISO_POR_ACCION = {
     "list": PermisoProduccion.ORDEN_VER,
@@ -127,7 +126,7 @@ class PasoProduccionViewSet(
         serializer = ActualizarPasoProduccionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         paso = _ejecutar_servicio(
-            actualizar_paso,
+            services.actualizar_paso,
             paso,
             datos=serializer.validated_data,
             usuario=request.user,
