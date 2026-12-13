@@ -8,25 +8,26 @@ tags:
   - limitaciones
   - mejoras
 created: 2026-12-12
-version: 0.1
+version: 0.2
 ---
 
 # 22 Producción — alcance, limitaciones y mejoras
 
-Documento de cierre del núcleo de `production` (RF-30 a RF-32, RF-34 y RF-35), implementado por Gaby e integrado en el `develop` del fork. Resume qué quedó funcionando, qué límites tiene hoy y qué conviene mejorar antes de exponer el módulo al frontend.
+Documento de cierre del núcleo de `production` (RF-30 a RF-32, RF-34 y RF-35), implementado por Gaby, y de `sales` clientes y cobros (RF-36 y RF-42), implementado por Luis, ambos integrados en el `develop` del fork. Resume qué quedó funcionando, qué límites tiene hoy y qué conviene mejorar antes de exponer el módulo al frontend.
 
 ## Estado de integración
 
 | Dominio | Rama o PR | Estado |
 | --- | --- | --- |
 | Sales pedidos (Enrrill) | `feature/api-sales-pedidos-enrrill` | Integrado en `develop` |
-| Sales clientes y cobros (Luis) | `feature/api-sales-clientes-cobros-luis` | Integrado en `develop` el 2026-12-12; el PR #27 del repo original queda absorbido y cerrado a favor del PR #28 |
-| Production máquinas (Pablo) | PR #16 | Integrado en `develop` |
-| Production órdenes (Gaby) | PR #18 | Integrado en `develop` |
-| Core usuarios y locales (Gaby) | PR #17 | Integrado en `develop` |
+| Sales clientes y cobros (Luis) | PR #27 del repo original (`feature/api-sales-clientes-cobros-luis` en el fork) | Absorbido por el PR #28; su commit ya vive en el `develop` del fork |
+| Production máquinas (Pablo) | PR #16 del fork | Integrado en `develop` |
+| Production órdenes (Gaby) | PR #18 del fork | Integrado en `develop` |
+| Core usuarios y locales (Gaby) | PR #17 del fork | Integrado en `develop` |
 | Dashboard de reportes | PR #26 del repo original | Incorporado a la rama de resumen |
+| Integración y cierre | PR #28 del repo original (`feature/api-sales-production-resumen`) | Abierto y actualizado; el `develop` del fork apunta a su último commit y queda pendiente el merge en `upstream/develop` |
 
-La rama de integración es `feature/api-sales-production-resumen`, creada desde `develop` y sincronizada con `upstream/develop`. El cierre registra los cinco viewsets de producción y los dos de clientes/cobros en los routers reales, exporta las funciones de actualización en la fachada de servicios y valida el alcance multi-local de la consulta de saldo.
+La rama de integración es `feature/api-sales-production-resumen`, creada desde `develop` y sincronizada con `upstream/develop`. El cierre registra los cinco viewsets de producción y los dos de clientes/cobros en los routers reales, exporta las funciones de actualización en la fachada de servicios y valida el alcance multi-local de la consulta de saldo. El PR #27 se cierra a favor del #28 para no revisar dos veces el mismo trabajo.
 
 ## Alcance implementado
 
@@ -72,7 +73,7 @@ venv\Scripts\python.exe manage.py makemigrations --check --dry-run
 
 Resultado esperado al cierre de este documento:
 
-- `545 passed, 4 subtests passed`.
+- `560 passed, 10 subtests passed`.
 - `flake8` sin hallazgos.
 - `manage.py check` sin issues.
 - Sin migraciones pendientes.
@@ -84,4 +85,5 @@ Resultado esperado al cierre de este documento:
 - [06b.6 Producción](ddl/06b.6-produccion.md) — esquema y restricciones del módulo.
 - [Tareas del grupo backend de sales y producción](tasks/tareas-grupo-backend-sales-production.md) — plan operativo por integrante.
 - [PR #18 — órdenes, pasos y consumos](https://github.com/Enrrill/DLL-Sulimados---Core/pull/18).
-- [PR #27 — clientes y cobros de Luis](https://github.com/Marcelo3246/Sublimaciones/pull/27).
+- [PR #27 — clientes y cobros de Luis](https://github.com/Marcelo3246/Sublimaciones/pull/27) — absorbido por el PR #28.
+- [PR #28 — integración y cierre de ventas y producción](https://github.com/Marcelo3246/Sublimaciones/pull/28).

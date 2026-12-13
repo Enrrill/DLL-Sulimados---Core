@@ -8,7 +8,7 @@ tags:
   - bruno
   - integracion
 created: 2026-12-04
-version: 1.0
+version: 1.1
 ---
 
 # 21 Guía de Consumo de APIs para Frontend y Uso de Bruno
@@ -434,9 +434,9 @@ Gestiona trabajadores y su asignación multi-local (RF-48). La nómina y comisio
 
 ### 4.5 Módulo Ventas (`/api/v1/sales/`)
 
-Pedidos de venta con máquina de estados (RF-37 a RF-39, RF-43) y facturación propia con descuento de stock (RF-40, RF-41). Clientes (RF-36) y cobros (RF-42) todavía no están montados: sus rutas aparecerán en esta misma sección cuando llegue a `develop` la rama de Luis.
+Pedidos de venta con máquina de estados (RF-37 a RF-39, RF-43), facturación propia con descuento de stock (RF-40, RF-41), clientes con historial (RF-36) y cobros multi-moneda (RF-42). La consulta de saldo valida el alcance multi-local del pedido: un usuario de otro local recibe `403`.
 
-- **Roles:** `admin` y `gerente` operan todo; `vendedor` consulta/crea pedidos y emite facturas; `operario` solo consulta pedidos.
+- **Roles:** `admin` y `gerente` operan todo; `vendedor` administra clientes, consulta/crea pedidos, registra cobros y emite facturas; `operario` solo consulta pedidos.
 - **Alcance multi-local:** el queryset se filtra por `locales_operables(usuario)`. Enviar `?local=` fuera de alcance responde `403`.
 - **Sin `PUT` ni `DELETE`:** los pedidos se editan con `PATCH` y se anulan con `POST .../anular/`.
 
@@ -456,6 +456,13 @@ Pedidos de venta con máquina de estados (RF-37 a RF-39, RF-43) y facturación p
 | `GET` | `/api/v1/sales/facturas/{id}/` | Detalle de la factura dentro del alcance del usuario. |
 | `POST` | `/api/v1/sales/facturas/emitir/` | Emisión directa con `{"pedido": 1, "tipo": "PROPIA"}`. |
 | `POST` | `/api/v1/sales/facturas/{id}/anular/` | Anula con `{"motivo": "..."}` y revierte stock (RF-43). |
+| `GET` / `POST` | `/api/v1/sales/clientes/` | Lista clientes activos (`?search`, `?con_rif`) y crea uno nuevo (RF-36). |
+| `GET` / `PATCH` / `DELETE` | `/api/v1/sales/clientes/{id}/` | Detalle, edición y baja lógica del cliente. |
+| `GET` | `/api/v1/sales/clientes/{id}/pedidos/` | Historial de pedidos del cliente filtrado por el alcance multi-local. |
+| `GET` / `POST` | `/api/v1/sales/cobros/` | Lista paginada (filtros `pedido`, `moneda`, `metodo`, `fecha_desde`, `fecha_hasta`) y registra un cobro (RF-42). |
+| `GET` | `/api/v1/sales/cobros/{id}/` | Detalle del cobro con los datos de su pedido. |
+| `POST` | `/api/v1/sales/cobros/{id}/anular/` | Anula el cobro y restituye el saldo pendiente del pedido. |
+| `GET` | `/api/v1/sales/cobros/saldo/?pedido={id}` | Resumen en USD del pedido (`total_usd`, `pagado_usd`, `saldo_pendiente_usd`). |
 
 **Payload de alta de pedido (`POST /api/v1/sales/pedidos/`):**
 ```json
@@ -477,15 +484,47 @@ Pedidos de venta con máquina de estados (RF-37 a RF-39, RF-43) y facturación p
 
 Si se omite `precio_unitario`, el servicio intenta cotizar contra `pricing`. Ese módulo aún no expone `pricing.services`, así que **mientras no esté disponible, envía el precio explícito por línea** para evitar `500`.
 
+**Payloads de ejemplo para clientes y cobros:**
+
+- `POST /api/v1/sales/clientes/` (`rif` vacío o `null` crea un consumidor final):
+  ```json
+  {
+    "nombre": "Ana Pérez",
+    "telefono": "0414-1234567",
+    "correo": "ana@example.com",
+    "rif": "V-12345678"
+  }
+  ```
+- `POST /api/v1/sales/cobros/` (en `VES`, si se omite `tasa_aplicada` se usa la tasa vigente):
+  ```json
+  {
+    "pedido": 1,
+    "monto": "5.00",
+    "moneda": "USD",
+    "metodo": "EFECTIVO",
+    "referencia": "REF-001"
+  }
+  ```
+- Respuesta de `GET /api/v1/sales/cobros/saldo/?pedido=1`:
+  ```json
+  {
+    "pedido": 1,
+    "codigo": "PED-L01-0001",
+    "total_usd": "15.08",
+    "pagado_usd": "5.00",
+    "saldo_pendiente_usd": "10.08"
+  }
+  ```
+
 **Transiciones válidas del pedido:** `COTIZADO → CONFIRMADO → EN_PRODUCCION → LISTO → ENTREGADO → FACTURADO`; cualquier intento fuera de orden responde `400`.
 
 ---
 
 ### 4.6 Módulo Producción (`/api/v1/production/`)
 
-Parque de máquinas y registro de operaciones por paso (RF-33). Las órdenes de producción, pasos y consumos (RF-30 a RF-32, RF-34, RF-35) se montarán aquí cuando llegue a `develop` la rama de Gaby.
+Parque de máquinas y registro de operaciones por paso (RF-33), más el ciclo completo de órdenes de producción, pasos de la ruta y consumos de material (RF-30 a RF-32, RF-34, RF-35).
 
-- **Roles:** `admin` y `gerente` administran máquinas y registran operaciones; `operario` consulta máquinas y registra operaciones; `vendedor` solo consulta.
+- **Roles:** `admin` y `gerente` operan todo; `operario` crea órdenes, opera pasos, registra operaciones y consumos; `vendedor` solo consulta órdenes.
 - **Alcance multi-local:** `?local=` fuera de alcance responde `403`; los filtros por `paso`, `orden_produccion`, `maquina` u `operador` también se validan contra los locales operables.
 
 | Método | Ruta | Descripción |
@@ -497,6 +536,18 @@ Parque de máquinas y registro de operaciones por paso (RF-33). Las órdenes de 
 | `GET` | `/api/v1/production/operaciones/` | Historial paginado. Filtros: `paso`, `orden_produccion`, `maquina`, `operador`, `resultado`. |
 | `POST` | `/api/v1/production/operaciones/` | Registra una operación y acumula `horas_operativas` en la máquina. |
 | `GET` | `/api/v1/production/operaciones/{id}/` | Detalle de la operación. |
+| `GET` / `POST` | `/api/v1/production/ordenes/` | Lista órdenes (`?local`, `?estado`, `?pedido_venta_id`, `?search`) y crea una directa o desde un pedido (RF-30). |
+| `GET` / `PATCH` | `/api/v1/production/ordenes/{id}/` | Detalle y actualización de la fecha límite. |
+| `POST` | `/api/v1/production/ordenes/{id}/iniciar/` | `CREADA → EN_PRODUCCION`. |
+| `POST` | `/api/v1/production/ordenes/{id}/cerrar/` | Cierra, costea e ingresa el producto terminado al stock; body opcional `{"moneda": "USD", "tarifa_hora": "0.00"}`. |
+| `POST` | `/api/v1/production/ordenes/{id}/anular/` | Anula una orden no terminada con `{"motivo": "..."}`. |
+| `GET` / `POST` | `/api/v1/production/pasos/` | Lista pasos (`?orden_produccion`, `?local`, `?estado`) y agrega uno a la ruta (RF-31). |
+| `GET` / `PATCH` | `/api/v1/production/pasos/{id}/` | Detalle y edición del paso; `PUT` no está permitido. |
+| `POST` | `/api/v1/production/pasos/{id}/iniciar/` | Inicia el paso si el anterior ya terminó. |
+| `POST` | `/api/v1/production/pasos/{id}/terminar/` | Marca el paso en proceso como terminado. |
+| `POST` | `/api/v1/production/pasos/{id}/asignar/` | Asigna el trabajador responsable (`{"trabajador": 4}`). |
+| `GET` / `POST` | `/api/v1/production/consumos/` | Lista consumos (`?paso`, `?orden_produccion`, `?tipo`) y registra uso o desperdicio sobre lote o stock (RF-32, RF-34). |
+| `GET` | `/api/v1/production/consumos/{id}/` | Detalle del consumo. Los consumos son historial: no se editan ni se borran. |
 
 **Payload de alta de máquina:**
 ```json
@@ -523,11 +574,42 @@ Parque de máquinas y registro de operaciones por paso (RF-33). Las órdenes de 
 
 Las operaciones son historial: no se editan ni se borran.
 
+**Payload de alta de orden (`POST /api/v1/production/ordenes/`):**
+```json
+{
+  "variante": 3,
+  "cantidad": "10.0000",
+  "local_origen": 1,
+  "fecha_limite": "2026-12-20",
+  "pasos": [
+    {
+      "orden_paso": 1,
+      "tipo": "IMPRESION",
+      "local": 1,
+      "trabajador": 4,
+      "descripcion_tarea": "Impresión de la prenda"
+    }
+  ]
+}
+```
+
+**Payload de consumo (`POST /api/v1/production/consumos/`):** envía `lote` **o** `stock`, nunca ambos.
+```json
+{
+  "paso": 10,
+  "cantidad_consumida": "2.5000",
+  "unidad_medida": 1,
+  "lote": 7,
+  "tipo": "USO",
+  "motivo_desperdicio": ""
+}
+```
+
 ---
 
 ## 5. Módulos Pendientes y Cómo Consumir una API Aún No Prevista
 
-Los módulos `purchasing`, `pricing`, `documents`, `reports` y `audit` ya tienen su prefijo reservado en `backend/config/urls.py`, pero su `urls.py` está actualmente vacío (`urlpatterns = []`). En `sales` y `production` ya están montados los viewsets del Hito 1; sus dominios restantes (`clientes`/`cobros` y `órdenes`/`pasos`/`consumos`) están pendientes.
+Los módulos `purchasing`, `pricing`, `documents` y `audit` ya tienen su prefijo reservado en `backend/config/urls.py`, pero su `urls.py` está actualmente vacío (`urlpatterns = []`). `reports` sí está activo con el dashboard operativo. En `sales` y `production` están montados todos sus viewsets: pedidos, facturas, clientes y cobros; máquinas, operaciones, órdenes, pasos y consumos.
 
 Cuando necesites integrar un endpoint que **todavía no existe** o **aún no está documentado**:
 
@@ -623,7 +705,7 @@ Ejecuta las peticiones en este orden para validar el flujo completo:
 10. **`GET {{baseUrl}}/hr/trabajadores/`** → Con `admin` o `gerente`, crea un trabajador y luego **`POST {{baseUrl}}/hr/trabajador-locales/`** para asignarlo. Prueba **`POST .../marcar-principal/`** y verifica que solo quede una asignación activa con `es_principal: true`.
 
 ### Cómo probar endpoints futuros en Bruno
-Cuando Backend anuncie un nuevo endpoint de otro módulo (por ejemplo `purchasing` o `sales`):
+Cuando Backend anuncie un nuevo endpoint de otro módulo (por ejemplo `purchasing` o `pricing`):
 1. Duplica una petición existente en Bruno (para mantener `{{baseUrl}}` y `Auth: Inherit`).
 2. Cambia la URL al nuevo endpoint terminando siempre en `/`.
 3. Si aún no conoces los campos exactos del body, envía primero un **`OPTIONS`** a esa URL para ver los métodos y campos permitidos por DRF, o prueba un `GET` para inspeccionar la estructura de `results[0]`.

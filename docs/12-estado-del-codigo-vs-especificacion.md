@@ -7,8 +7,8 @@ tags:
   - especificacion
   - trazabilidad
 created: 2026-11-15
-updated: 2026-12-04
-version: 0.3
+updated: 2026-12-13
+version: 0.4
 ---
 
 # 12 Estado del código vs especificación

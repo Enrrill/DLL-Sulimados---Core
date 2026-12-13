@@ -9,7 +9,7 @@ tags:
   - ramas
   - api
 created: 2026-12-08
-version: 1.0
+version: 1.1
 ---
 
 # DLL Sublimados — Asignación de Tareas del Grupo Backend (`sales` y `production`)
